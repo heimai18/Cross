@@ -19,17 +19,30 @@
   position: relative; isolation: isolate; display: grid; place-items: center;
   min-height: 100vh; min-height: 100svh; padding: 4rem 0;
   overflow: clip; perspective: 1100px; color: var(--ink-tone);
-  background:
-    radial-gradient(ellipse at 19% 11%, #c1a17a30, transparent 58%),
-    radial-gradient(ellipse at 50% 48%, transparent 12%, #090909aa 92%),
-    repeating-linear-gradient(2deg, #342a2444 0 1px, transparent 2px 8px),
-    repeating-radial-gradient(ellipse 110% 1.2% at 1% 35%, #332b24 0%, #29231f 22%, #362d26 40%, #302923 56%);
+  background: #181512;
+}
+.study-photo {
+  position: absolute; z-index: -2; top: 50%; left: 0;
+  width: max(100%, 150svh); aspect-ratio: 3 / 2;
+  transform: translate(clamp(calc(100vw - 100%), calc(50vw - 76.6%), 0px), -50%);
+  background: url("assets/reading-room.png") center / 100% 100%;
+}
+.table-reveal, .photo-book { position: absolute; inset: 0; }
+.table-reveal {
+  background: url("assets/reading-room-table.webp") center / 100% 100%;
+  mask-image: radial-gradient(ellipse 34% 27% at 75% 59%, #000 62%, transparent 98%);
+}
+.photo-book {
+  display: none; background: inherit;
+  transform-origin: 76.5% 59.8%;
+  /* Outline of the book on the original photograph, normalized to the 3:2 image. */
+  clip-path: polygon(59.9% 52.2%, 60.6% 49.8%, 61.6% 48.8%, 77.3% 46.5%, 78% 46.7%, 92.8% 59.8%, 93% 60.8%, 92.2% 61.3%, 91.7% 65.6%, 92.8% 66.6%, 92.8% 67.3%, 73.8% 72.9%, 72.4% 72.6%, 70.9% 71.3%, 62.1% 58.7%, 60.4% 55.4%);
 }
 .desk::before {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background: radial-gradient(ellipse at 26% 12%, #e5d8af12, transparent 53%),
-    repeating-conic-gradient(#ded3ae0a 0% 25%, transparent 0% 50%) 0 0 / 3px 4px;
+  background: radial-gradient(ellipse at 74% 50%, transparent 26%, #140b0780 100%);
 }
+.archive-home :is(.music-toggle,.replay-intro) { background: #1c130fbb; }
 .book-float { width: 60vw; perspective: 1100px; animation: breathe 3s ease-in-out infinite; }
 .archive-book {
   width: 100%; aspect-ratio: 1.64; position: relative; transform-style: preserve-3d;
@@ -71,8 +84,9 @@
 .leaf-stack { position: absolute; inset: 0; transform-style: preserve-3d; pointer-events: none; }
 .hardcover {
   left: 50%; transform-style: preserve-3d; backface-visibility: hidden; color: #c3a578;
-  background: linear-gradient(90deg,#241c18,#513a2b 4%,#32251e 6%,transparent 8%),
-    repeating-linear-gradient(41deg,#563c2d 0 1px,#4b3529 1px 3px,#50392c 4px);
+  background: linear-gradient(90deg,#271315,#53282b 5%,transparent 10%),
+    linear-gradient(#51161826,#280b115c),
+    url("assets/reading-room.png") 75% 54% / 1100% 1100%, #67312f;
   box-shadow: inset 0 0 20px #1b110d99,4px 6px #34261d;
 }
 .hardcover::before { content:""; position:absolute; inset:7%; border:3px double #ae926256; }
@@ -91,23 +105,30 @@
   position:absolute; right:0; top:0; height:100%; width:22%; transform-origin:left;
   background:linear-gradient(90deg,transparent,#ad926255 45%,#f4e6c777); border-radius:0 4px 4px 0;
 }
-/* 400 ms 环境光，700 ms 抬升。封皮先行，十页每隔 110 ms 翻动，最后一页在 2.5 s 前落定。 */
+/* 原图的书先升起，交接给同一位置的立体封皮。十张影片页在 2.5 秒前落定。 */
 .playing::before { animation: light-up .4s ease-out both; }
 .playing .book-float { animation:none; }
-.playing .archive-book { animation: lift 2.5s both; }
-.playing .hardcover { animation: open-cover .39s 1.1s ease-in-out both; }
-.playing .left-paper { animation: reveal-left .35s 1.1s both; }
-.playing .turn-leaf { animation: flip .34s calc(1.16s + var(--leaf)*.11s) ease-in-out both; }
-.playing .page-curl { animation: curl .34s calc(1.16s + var(--leaf)*.11s) ease-in-out both; }
+.playing .table-reveal { animation: fade .16s .4s both; }
+.playing .photo-book { display:block; animation: rise-from-photo .73s .4s both; }
+.playing .archive-book { animation: lift 1.64s both; }
+.playing .hardcover { animation: open-cover .18s 1.1s ease-in-out both; }
+.playing .left-paper { animation: reveal-left .18s 1.1s both; }
+.playing .turn-leaf { animation: flip .14s calc(1.29s + var(--leaf)*.117s) ease-in-out both; }
+.playing .page-curl { animation: curl .14s calc(1.29s + var(--leaf)*.117s) ease-in-out both; }
 .playing .inscription h1 { animation: appear .21s 2.5s both; }
 .playing .archive-quote span { animation: appear .15s calc(2.57s + var(--letter)*.014s) both; }
 .playing .archive-tagline { animation: fade .12s 2.78s both; }
 .playing .archive-nav a { animation: appear .23s 2.66s both; }
 @keyframes light-up { from { background-color:#100d0ad9; } to { background-color:transparent; } }
+@keyframes rise-from-photo {
+  0% { transform:none; opacity:1; }
+  72% { opacity:1; }
+  100% { transform:translate(var(--rise-x),var(--rise-y)) rotate(-65deg) scale(var(--rise-scale)); opacity:0; }
+}
 @keyframes lift {
-  0%,16% { transform:translateX(-25%) translateY(7%) rotateX(62deg) rotateZ(-4deg); }
-  44% { transform:translateX(-25%) translateY(-2%) rotateX(4deg); }
-  66%,100% { transform:translateX(0) rotateX(15deg); }
+  0%,54% { transform:translateX(-25%) rotateX(8deg); opacity:0; }
+  66% { transform:translateX(-25%) rotateX(5deg); opacity:1; }
+  100% { transform:translateX(0) rotateX(15deg); opacity:1; }
 }
 @keyframes open-cover { from { transform:translateZ(14px) rotateY(0); } to { transform:translateZ(14px) rotateY(-178deg); visibility:hidden; } }
 @keyframes reveal-left { from { opacity:0; } to { opacity:1; } }
@@ -136,28 +157,12 @@
   .archive-book { aspect-ratio:1.75; }
 }
 @media(prefers-reduced-motion:reduce) { .book-float { animation:none; } .archive-nav a { transition:none; } }
-/* 十枚剪影共享 em 坐标系，随纸页等比缩放；只使用 CSS 几何形状。 */
-.clue { position:relative; display:block; width:1em; height:1em; font-size:clamp(2.8rem,12cqw,8rem); color:#584935; }
-.clue::before,.clue::after { content:""; position:absolute; }
-.clue-lens::before { inset:0 25% 25% 0; border:.075em solid; border-radius:50%; }
-.clue-lens::after { width:.11em; height:.49em; background:currentColor; transform:rotate(-45deg); left:72%; top:57%; border-radius:.05em; }
-.clue-print { width:.78em; border-radius:52% 49% 42% 44%; transform:rotate(17deg); background:repeating-radial-gradient(ellipse at 48% 67%,currentColor 0 .024em,transparent .029em .064em); }
-.clue-pipe::before { width:.42em;height:.46em;top:42%;left:0;background:currentColor;border-radius:4% 8% 50% 50%; transform:rotate(-10deg); }
-.clue-pipe::after { width:.66em;height:.38em;left:27%;top:36%;border:solid currentColor;border-width:0 .09em .1em 0;border-radius:0 0 70% 60%;transform:rotate(-15deg); }
-.clue-island { background:currentColor; clip-path:polygon(0 78%,18% 70%,29% 51%,40% 48%,48% 33%,58% 50%,69% 46%,81% 66%,100% 78%,84% 83%,17% 83%); }
-.clue-train::before { inset:20% 0 32%; background:linear-gradient(90deg,transparent 54%,currentColor 54%) top / 100% 48% no-repeat,linear-gradient(currentColor,currentColor) bottom / 100% 62% no-repeat; border-radius:8%; }
-.clue-train::after { width:.17em;height:.17em;left:8%;top:65%;border-radius:50%;background:currentColor;box-shadow:.3em 0,.62em 0; }
-.clue-blade { background:currentColor; transform:rotate(31deg);clip-path:polygon(43% 98%,45% 42%,37% 39%,38% 23%,60% 0,58% 40%,53% 45%,56% 98%); }
-.clue-cipher { width:.75em;height:.92em;border:.04em solid;transform:rotate(-10deg); }
-.clue-cipher::before { inset:16% 13%;background:repeating-linear-gradient(0deg,transparent 0 .105em,#e6d5af .11em .16em),repeating-linear-gradient(90deg,currentColor 0 .025em,transparent .03em .055em,currentColor .06em .11em,transparent .115em .16em); }
-.clue-steps::before,.clue-steps::after { width:.25em;height:.49em;border-radius:55% 55% 40% 40%;background:linear-gradient(currentColor 66%,transparent 66% 75%,currentColor 75%); }
-.clue-steps::before { left:18%;top:47%;transform:rotate(-16deg); }
-.clue-steps::after { right:18%;top:4%;transform:rotate(12deg); }
-.clue-watch { width:.77em;height:.77em;border:.06em solid;border-radius:50%; }
-.clue-watch::before { width:.17em;height:.17em;top:-.24em;left:33%;border:.045em solid;border-radius:50%; }
-.clue-watch::after { left:46%;top:16%;width:.18em;height:.27em;border:solid currentColor;border-width:0 0 .035em .035em;transform:rotate(-12deg); }
-.clue-mask { width:.83em;height:.91em;border-radius:48% 48% 51% 51% / 20% 20% 78% 78%;background:currentColor; }
-.clue-mask::before,.clue-mask::after { top:33%;width:26%;height:12%;border-radius:50%;background:#e7d6b3; }
-.clue-mask::before { left:12%;transform:rotate(16deg); }.clue-mask::after { right:12%;transform:rotate(-16deg); }
+.film-inset { margin: 0; width: 82%; backface-visibility: hidden; }
+.film-inset img {
+  display: block; width: 100%; height: auto; aspect-ratio: 4 / 3;
+  object-fit: cover; border: 3px solid #30241e; background: #231c18;
+  box-shadow: 0 3px 10px #49301c42;
+}
+.film-inset figcaption { margin-top: .5em; text-align: center; font-size: clamp(.65rem,1.6cqw,.95rem); }
 .playing .right-paper { animation: fade .12s 2.37s both; }
 .genre-card:not(.genre-classic):not(.genre-social) { background: #413931; }
