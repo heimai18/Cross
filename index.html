@@ -5,10 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="从本格解谜到社会派悬疑，按阅读和观影口味找作品。">
     <meta name="theme-color" content="#211a19">
-    <title>悬疑索引</title>
+    <title>悬疑档案馆</title>
     <link rel="stylesheet" href="styles.css">
     <link rel="stylesheet" href="experience.css">
     <script src="catalog.js" defer></script>
+    <script src="archive.js" defer></script>
     <script src="app.js" defer></script>
     <script src="experience.js" defer></script>
   </head>
@@ -16,7 +17,7 @@
     <a class="skip-link" href="#main-content">跳到正文</a>
     <header class="masthead">
       <div class="shell masthead-inner">
-        <a class="brand" data-section="home" href="#/">悬疑<span>索引</span></a>
+        <a class="brand" data-section="home" href="#/">悬疑<span>档案馆</span></a>
         <nav aria-label="主导航">
           <a data-section="genres" href="#/genres">流派指南</a>
           <a data-section="works" href="#/works">作品库</a>
@@ -29,55 +30,10 @@
     </main>
     <footer class="site-footer">
       <div class="shell footer-inner">
-        <a class="brand" href="#/">悬疑<span>索引</span></a>
+        <a class="brand" href="#/">悬疑<span>档案馆</span></a>
         <button class="replay-intro" type="button" data-replay-intro>重看序章</button>
       </div>
     </footer>
     <audio id="site-music" src="assets/prologue-theme.mp3" preload="none" loop></audio>
-    <dialog class="prologue" aria-labelledby="prologue-title">
-      <div class="prologue-shell">
-        <div class="prologue-bar">
-          <p id="prologue-title">悬疑索引<span>序章</span></p>
-          <div class="prologue-controls">
-            <button class="music-toggle" type="button" data-music-toggle aria-pressed="false">播放配乐</button>
-            <button class="prologue-button" type="button" data-skip-intro autofocus>跳过序章</button>
-          </div>
-        </div>
-        <div class="book-stage">
-          <div class="prologue-book">
-            <div class="book-leaf book-left">
-              <div class="book-note">
-                <p class="book-note-title"></p>
-                <p class="book-note-credit"></p>
-              </div>
-            </div>
-            <div class="book-leaf book-right">
-              <div class="book-folio" hidden>
-                <figure class="film-page" data-title="卡里加里博士的小屋" data-credit="罗伯特·维内 · 1920">
-                  <video muted playsinline preload="none" data-src="assets/caligari.mp4" poster="assets/caligari.jpg" aria-label="《卡里加里博士的小屋》无声片段"></video>
-                  <figcaption>
-                    <a href="https://commons.wikimedia.org/wiki/File:The_Cabinet_of_Dr._Caligari_(1920).webm" target="_blank" rel="noopener noreferrer">卡里加里博士的小屋 · 1920</a>
-                  </figcaption>
-                </figure>
-                <figure class="film-page" data-title="芳托马斯：死人杀人" data-credit="路易·菲雅德 · 1913" hidden>
-                  <video muted playsinline preload="none" data-src="assets/fantomas.mp4" poster="assets/fantomas.jpg" aria-label="《芳托马斯：死人杀人》无声片段"></video>
-                  <figcaption>
-                    <a href="https://commons.wikimedia.org/wiki/File:Fant%C3%B4mas_-_Le_Mort_qui_tue.gif" target="_blank" rel="noopener noreferrer">芳托马斯：死人杀人 · 1913</a>
-                  </figcaption>
-                </figure>
-              </div>
-            </div>
-            <div class="turning-sheet" aria-hidden="true"></div>
-            <div class="book-cover" aria-hidden="true">
-              <div class="cover-face"><span>悬疑索引</span></div>
-              <div class="cover-lining"></div>
-            </div>
-          </div>
-        </div>
-        <div class="prologue-bottom">
-          <button class="prologue-button" type="button" data-next-page disabled>下一页</button>
-        </div>
-      </div>
-    </dialog>
   </body>
 </html>

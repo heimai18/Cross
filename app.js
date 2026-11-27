@@ -41,38 +41,6 @@ function genreList() {
     </li>`).join("")}</ul>`;
 }
 
-function homePage() {
-  return `
-    <section class="hero">
-      <div class="shell hero-inner">
-        <div class="hero-copy">
-          <p class="eyebrow">悬疑与推理指南</p>
-          <h1>谜底揭晓之前</h1>
-          <p class="hero-intro">了解推理流派，寻找下一本书、下一部电影或剧集。</p>
-          <div class="actions">
-            <a class="button button-primary" href="#/works">浏览作品</a>
-            <a class="text-link hero-link" href="#/genres">了解流派</a>
-          </div>
-        </div>
-        <img class="hero-art" src="assets/reading-room.png" alt="" fetchpriority="high">
-      </div>
-    </section>
-    <section class="shell block" aria-labelledby="home-genres">
-      <div class="section-heading">
-        <h2 id="home-genres">从流派入门</h2>
-        <a class="text-link" href="#/genres">流派指南</a>
-      </div>
-      ${genreList()}
-    </section>
-    <section class="shell block featured" aria-labelledby="home-works">
-      <div class="section-heading">
-        <h2 id="home-works">入门作品</h2>
-        <a class="text-link" href="#/works">查看作品库</a>
-      </div>
-      ${workList([workIndex.get("and-then-there-were-none"), workIndex.get("witness-for-the-prosecution"), workIndex.get("the-bad-kids")])}
-    </section>`;
-}
-
 function genreOverview() {
   return `
     <section class="shell page">
@@ -92,16 +60,16 @@ function genrePage(genre) {
       <p class="page-intro">${genre.question}</p>
       <p class="reading-width">${genre.intro}</p>
       ${tags(genre.tags)}
-      <section class="detail-section reading-width">
+      ${genre.features ? `<section class="detail-section reading-width">
         <h2>阅读时可以留意什么</h2>
         <dl class="feature-list">
           ${genre.features.map(([label, description]) => `<div><dt>${label}</dt><dd>${description}</dd></div>`).join("")}
         </dl>
         <p>${genre.comparison} <a class="text-link" href="#/genres/${similar.id}">了解${similar.name}</a></p>
-      </section>
+      </section>` : ""}
       <section class="detail-section">
         <h2>代表作品</h2>
-        ${workList(examples)}
+        ${examples.length ? workList(examples) : `<p>${genre.examples.map((title) => `《${title}》`).join("、")}</p>`}
       </section>
     </article>`;
 }
@@ -205,17 +173,21 @@ function render(focusMain = false) {
   const work = workIndex.get(id);
   let page = { title: "找不到页面", html: '<section class="shell page"><h1>找不到页面</h1><p><a class="text-link" href="#/">返回首页</a></p></section>' };
   if (!path) {
-    page = { title: "", html: homePage() };
+    page = { title: "", html: archiveHome() };
   } else if (section === "genres" && !extra) {
     if (!id) page = { title: "流派指南", html: genreOverview() };
     if (genre) page = { title: genre.name, html: genrePage(genre) };
+  } else if (section === "shelf" && Object.hasOwn(shelfTypes, id) && !extra) {
+    Object.assign(filters, { type: shelfTypes[id], query: "", genre: "" });
+    page = { title: shelfTypes[id] + "推荐", html: worksPage() };
   } else if (section === "works" && !extra) {
     if (!id) page = { title: "作品库", html: worksPage() };
     if (work) page = { title: work.title, html: workPage(work) };
   }
 
+  document.body.classList.toggle("archive-home", !path);
   main.innerHTML = page.html;
-  document.title = page.title ? `${page.title} | 悬疑索引` : "悬疑索引";
+  document.title = page.title ? `${page.title} | 悬疑档案馆` : "悬疑档案馆";
   for (const link of navigationLinks) {
     const active = link.dataset.section === (section || "home");
     if (active) link.setAttribute("aria-current", id ? "location" : "page");

@@ -51,109 +51,22 @@ document.addEventListener("click", (event) => {
 updateMusicControls();
 startMusic();
 
-const prologue = document.querySelector(".prologue");
-const book = prologue.querySelector(".prologue-book");
-const folio = prologue.querySelector(".book-folio");
-const noteTitle = prologue.querySelector(".book-note-title");
-const noteCredit = prologue.querySelector(".book-note-credit");
-const nextPageButton = prologue.querySelector("[data-next-page]");
-const filmPages = [...prologue.querySelectorAll(".film-page")];
-const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-let currentPage = -1;
-let coverTimer;
-let pageTimer;
-let turnTimer;
 
-function isHome() {
-  return location.hash === "" || location.hash === "#/";
-}
-
-function closePrologue() {
-  if (!prologue.open) return;
-  clearTimeout(coverTimer);
-  clearTimeout(pageTimer);
-  clearTimeout(turnTimer);
-  for (const page of filmPages) page.querySelector("video").pause();
-  prologue.close();
-  document.body.classList.remove("prologue-active");
-  document.querySelector("#main-content").focus({ preventScroll: true });
-  if (isHome()) window.scrollTo(0, 0);
-}
-
-function showFilmPage(index) {
-  currentPage = index;
-  const page = filmPages[index];
-  for (const entry of filmPages) {
-    entry.hidden = entry !== page;
-    if (entry.hidden) entry.querySelector("video").pause();
-  }
-  const video = page.querySelector("video");
-  video.currentTime = 0;
-  noteTitle.textContent = page.dataset.title;
-  noteCredit.textContent = page.dataset.credit;
-  folio.hidden = false;
-  book.classList.add("has-pages");
-  nextPageButton.disabled = false;
-  nextPageButton.textContent = index === filmPages.length - 1 ? "进入首页" : "下一页";
-
-  video.play().catch(() => {});
-  pageTimer = setTimeout(turnPage, 5300);
-}
-
-function turnPage() {
-  if (!prologue.open || currentPage < 0 || book.classList.contains("is-turning")) return;
-  clearTimeout(pageTimer);
-  filmPages[currentPage].querySelector("video").pause();
-  book.classList.add("is-turning");
-  turnTimer = setTimeout(() => {
-    book.classList.remove("is-turning");
-    const nextPage = currentPage + 1;
-    if (nextPage === filmPages.length) closePrologue();
-    else showFilmPage(nextPage);
-  }, reducedMotion.matches ? 0 : 600);
-}
-
-function openPrologue() {
-  if (prologue.open) return;
-  currentPage = -1;
-  folio.hidden = true;
-  noteTitle.textContent = "";
-  noteCredit.textContent = "";
-  book.classList.remove("is-open", "is-turning", "has-pages");
-  nextPageButton.disabled = true;
-  nextPageButton.textContent = "下一页";
-  for (const page of filmPages) {
-    const video = page.querySelector("video");
-    if (!video.hasAttribute("src")) {
-      video.preload = "auto";
-      video.src = video.dataset.src;
-    }
-  }
-  document.body.classList.add("prologue-active");
-  prologue.showModal();
-  coverTimer = setTimeout(() => book.classList.add("is-open"), reducedMotion.matches ? 0 : 220);
-  pageTimer = setTimeout(() => showFilmPage(0), reducedMotion.matches ? 0 : 1130);
-}
-
-filmPages.forEach((page, index) => {
-  page.querySelector("video").addEventListener("ended", () => {
-    if (currentPage === index) turnPage();
-  });
-});
-nextPageButton.addEventListener("click", turnPage);
-prologue.querySelector("[data-skip-intro]").addEventListener("click", closePrologue);
-prologue.addEventListener("cancel", (event) => {
+// 点击首页任意处或按 Escape 立即展开。消耗跳过操作，避免误入导航链接。
+document.addEventListener("click", (event) => {
+  if (!document.querySelector(".desk.playing")) return;
   event.preventDefault();
-  closePrologue();
+  event.stopImmediatePropagation();
+  finishOpening();
+}, true);
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") finishOpening();
 });
 document.querySelector("[data-replay-intro]").addEventListener("click", () => {
-  if (isHome()) openPrologue();
+  if (document.querySelector(".desk")) playOpening();
   else {
-    window.addEventListener("hashchange", openPrologue, { once: true });
+    window.addEventListener("hashchange", playOpening, { once: true });
     location.hash = "#/";
   }
 });
-window.addEventListener("hashchange", () => {
-  if (!isHome()) closePrologue();
-});
-if (isHome() && !reducedMotion.matches) openPrologue();
+playOpening();
