@@ -1,0 +1,71 @@
+:root {
+  color-scheme: light;
+  --ink: #292225;
+  --muted: #625857;
+  --paper: #f7f4ee;
+  --accent: #8b342f;
+  --line: #ded6cc;
+  --card: #fffdf8;
+  font-family: system-ui, "Microsoft YaHei", sans-serif;
+  line-height: 1.6;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); }
+.shell { width: min(70rem, calc(100% - 3rem)); margin-inline: auto; }
+header { background: #211a19; color: #fff8ed; }
+.top-bar, .monitor { display: flex; align-items: center; flex-wrap: wrap; gap: 0.65rem 1rem; }
+.top-bar { justify-content: space-between; min-height: 4rem; padding-block: 0.7rem; }
+.top-bar strong { margin-right: 0.65rem; }
+.top-bar span { color: #e1cbc1; font-size: 0.925rem; }
+button { border: 1px solid #ad9185; border-radius: 0.2rem; padding: 0.35rem 0.65rem; background: transparent; color: inherit; font: inherit; font-size: 0.9rem; cursor: pointer; }
+button:hover { background: #49332d; }
+button:focus-visible { outline: 2px solid #e8b7a4; outline-offset: 4px; }
+button:disabled { cursor: default; opacity: 0.7; }
+main { padding-block: 2.25rem 0.75rem; }
+h1, h2, h3, p { margin: 0; }
+h1 { margin-bottom: 0.45rem; font-size: clamp(1.65rem, 4.5vw, 2.55rem); line-height: 1.24; }
+h2 { font-size: 1.08rem; }
+h3 { font-size: 0.98rem; }
+code { font-family: "Cascadia Mono", Consolas, monospace; overflow-wrap: anywhere; }
+.overview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(13rem, 0.38fr); align-items: end; gap: 1rem; }
+.branch, .stamp, .muted, small, footer { color: var(--muted); }
+.branch { margin-bottom: 0.4rem; }
+.branch code { color: var(--accent); font-weight: 700; }
+.stamp, small { font-size: 0.875rem; }
+.sync { border-left: 2px solid var(--line); padding-left: 1rem; overflow-wrap: anywhere; }
+.notice { margin-top: 1rem; padding: 0.65rem 0.9rem; background: #fae4d3; color: #752c24; }
+.flow, .file-details, .history { display: grid; align-items: stretch; gap: 1rem; }
+.flow {
+  padding: 0;
+  margin: 1.75rem 0 1rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  list-style: none;
+}
+.flow li { position: relative; min-width: 0; border: 1px solid var(--line); border-top: 3px solid var(--accent); padding: 0.9rem 1rem; background: var(--card); }
+.flow li + li::before { content: "›"; position: absolute; left: -0.83rem; top: calc(50% - 0.8rem); font-size: 1.3rem; line-height: 1.35rem; color: var(--accent); }
+.flow strong { display: block; margin: 0.12rem 0; color: var(--accent); font-size: 1.75rem; }
+.flow strong code { font-size: 1.27rem; }
+.flow p, .sync p { font-size: 0.925rem; color: var(--muted); overflow-wrap: anywhere; }
+.file-details { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.file-group { min-width: 0; border: 1px solid var(--line); padding: 0.8rem 0.95rem; background: var(--card); }
+.notice + .file-group { margin-top: 0.5rem; }
+.file-group h3 { margin-bottom: 0.45rem; }
+.file-group h3 span, .file-code { color: var(--accent); }
+.file-group .muted, .file-code { font-size: 0.875rem; }
+.entries, .commits, .branches { list-style: none; padding: 0; margin: 0; }
+.entries li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.5rem; padding-block: 0.34rem; border-top: 1px solid var(--line); font-size: 0.9rem; }
+.file-path { overflow-wrap: anywhere; white-space: pre-wrap; }
+.history { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); border-top: 1px solid var(--line); margin-top: 1.75rem; padding-top: 0.8rem; }
+.history h2 { margin-bottom: 0.45rem; }
+.commits li, .branches li { border-bottom: 1px solid var(--line); padding-block: 0.4rem; overflow-wrap: anywhere; }
+.commits code, .branches code { color: var(--accent); font-weight: 600; }
+.commits time, .branches span { color: var(--muted); font-size: 0.85rem; }
+.history .muted { margin-top: 0.45rem; }
+footer { padding-block: 0.8rem 1.5rem; font-size: 0.875rem; }
+.sr-only { clip-path: inset(50%); position: absolute; width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }
+@media (max-width: 43rem) {
+  .shell { width: calc(100% - 1.75rem); }
+  main { padding-top: 1.35rem; }
+  .overview, .flow, .file-details, .history { grid-template-columns: 1fr; }
+  .flow li + li::before { left: calc(50% - 0.24rem); top: -1.05rem; transform: rotate(90deg); }
+}
