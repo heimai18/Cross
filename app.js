@@ -44,27 +44,29 @@ function genreList() {
 function homePage() {
   return `
     <section class="hero">
-      <div class="hero-art"></div>
       <div class="shell hero-inner">
-        <p class="eyebrow">悬疑推理入门指南</p>
-        <h1>谜底揭晓之前</h1>
-        <p class="hero-intro">从一桩精巧的谜案，到追问犯罪背后的现实。了解不同流派，找到下一本想读的书、下一部想看的作品。</p>
-        <div class="actions">
-          <a class="button button-primary" href="#/genres">探索流派</a>
-          <a class="button button-outline" href="#/works">浏览作品</a>
+        <div class="hero-copy">
+          <p class="eyebrow">悬疑与推理指南</p>
+          <h1>谜底揭晓之前</h1>
+          <p class="hero-intro">了解推理流派，寻找下一本书、下一部电影或剧集。</p>
+          <div class="actions">
+            <a class="button button-primary" href="#/works">浏览作品</a>
+            <a class="text-link hero-link" href="#/genres">了解流派</a>
+          </div>
         </div>
+        <img class="hero-art" src="assets/reading-room.png" alt="" fetchpriority="high">
       </div>
     </section>
     <section class="shell block" aria-labelledby="home-genres">
       <div class="section-heading">
-        <h2 id="home-genres">两种读法，两种真相</h2>
+        <h2 id="home-genres">从流派入门</h2>
         <a class="text-link" href="#/genres">流派指南</a>
       </div>
       ${genreList()}
     </section>
     <section class="shell block featured" aria-labelledby="home-works">
       <div class="section-heading">
-        <h2 id="home-works">从这些作品开始</h2>
+        <h2 id="home-works">入门作品</h2>
         <a class="text-link" href="#/works">查看作品库</a>
       </div>
       ${workList([workIndex.get("and-then-there-were-none"), workIndex.get("witness-for-the-prosecution"), workIndex.get("the-bad-kids")])}

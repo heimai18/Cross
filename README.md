@@ -6,9 +6,18 @@
 
 在文件资源管理器中双击 `index.html`，即可在浏览器里打开。修改文件并保存后，刷新页面查看。
 
+首页有可跳过的翻书序章和全站配乐。背景音乐默认开启，浏览器如果限制有声自动播放，会在访客第一次点击页面后播放。点击「音乐开」可关闭配乐，选择会保存在当前浏览器中。
+
 - `catalog.js` 存放流派介绍、作品资料和来源。
 - `app.js` 负责页面导航、渲染和作品筛选。
 - `styles.css` 负责排版、颜色和手机适配。
+- `experience.js` 和 `experience.css` 负责翻页序章和全站音频控制。
+
+### 序章素材
+
+- 《卡里加里博士的小屋》（1920），罗伯特·维内。采用维基共享资源标注为公有领域的素材，截取约 4 秒无声画面。 [来源](https://commons.wikimedia.org/wiki/File:The_Cabinet_of_Dr._Caligari_(1920).webm)
+- 《芳托马斯：死人杀人》（1913），路易·菲雅德。采用维基共享资源收录的公有领域原片片段，截取约 4 秒无声画面。 [来源](https://commons.wikimedia.org/wiki/File:Fant%C3%B4mas_-_Le_Mort_qui_tue.gif)
+- `assets/prologue-theme.mp3` 是为网站制作的 32 秒原创纯音乐循环。
 
 ## 在这个项目里用 Git
 

@@ -62,7 +62,7 @@ h3 { font-size: 1.42rem; }
   white-space: nowrap;
 }
 .brand span { color: var(--light-accent); }
-.masthead nav { display: flex; gap: clamp(1.1rem, 3vw, 2.3rem); }
+.masthead nav { display: flex; align-items: center; gap: clamp(0.75rem, 2.6vw, 2rem); }
 .masthead nav a {
   padding-block: 0.5rem;
   font-size: 0.93rem;
@@ -75,34 +75,31 @@ h3 { font-size: 1.42rem; }
   text-decoration-color: var(--light-accent);
 }
 
-.hero {
-  position: relative;
-  isolation: isolate;
+.hero { border-bottom: 1px solid var(--line); background: var(--white); }
+.hero-inner {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
   align-items: center;
-  min-height: 28rem;
-  overflow: hidden;
-  color: var(--white);
-  background: #211a19;
+  gap: clamp(1.5rem, 5vw, 4.4rem);
+  padding-block: clamp(2.4rem, 7vw, 6rem);
 }
 .hero-art {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(90deg, #211a19 0%, #211a19 28%, #211a19b0 48%, #211a1900 78%),
-    url("assets/reading-room.png") right 62% / cover no-repeat, #392821;
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  object-position: 65% center;
+  background: var(--dark);
 }
-.hero-inner { padding-block: 4.25rem; }
 .eyebrow {
-  margin-bottom: 0.9rem;
+  margin-bottom: 0.95rem;
   font-size: 0.92rem;
-  font-weight: 600;
-  letter-spacing: 0.16em;
-  color: var(--light-accent);
+  letter-spacing: 0.19em;
+  color: var(--accent);
 }
-.hero h1 { margin-bottom: 1rem; letter-spacing: 0.02em; }
-.hero-intro { color: #eaded5; max-width: 25em; font-size: 1.06rem; }
-.actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.8rem; }
+.hero h1 { margin-bottom: 1rem; font-size: clamp(2.55rem, 5.6vw, 4.7rem); letter-spacing: -0.03em; }
+.hero-intro { color: var(--muted); max-width: 25em; font-size: 1.06rem; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 1.15rem; margin-top: 1.65rem; }
 .button {
   display: inline-flex;
   align-items: center;
@@ -114,10 +111,9 @@ h3 { font-size: 1.42rem; }
   font-weight: 600;
   text-decoration: none;
 }
-.button-primary { background: #f0d3be; color: #2d2220; }
-.button-primary:hover { background: #ffe7d3; }
-.button-outline { border-color: #b59e93; color: var(--white); background: #211a1955; }
-.button-outline:hover { background: #6b5146; }
+.button-primary { background: var(--accent); color: var(--white); }
+.button-primary:hover { background: #642420; }
+.hero-link { font-size: 0.96rem; }
 
 .block { padding-block: 2.6rem 1rem; }
 .featured { padding-bottom: 3.5rem; }
@@ -226,10 +222,11 @@ h3 { font-size: 1.42rem; }
 
 .site-footer { padding-block: 1.35rem; background: var(--dark); color: #ebdfd6; }
 .footer-inner { flex-wrap: wrap; }
-.footer-inner > span { font-size: 0.92rem; }
 
 @media (max-width: 48rem) {
   .shell { width: calc(100% - 2.5rem); }
+  .hero-inner { grid-template-columns: minmax(0, 1fr); }
+  .hero-art { aspect-ratio: 16 / 9; object-position: 65% 60%; }
   .work-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .filter-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .search-field { grid-column: 1 / -1; }
@@ -238,11 +235,6 @@ h3 { font-size: 1.42rem; }
 @media (max-width: 34rem) {
   .shell { width: calc(100% - 2rem); }
   .masthead-inner { min-height: 3.75rem; }
-  .hero { min-height: 0; }
-  .hero-art {
-    background: linear-gradient(90deg, #211a19e8, #211a1990), url("assets/reading-room.png") 66% center / cover no-repeat, #392821;
-  }
-  .hero-inner { padding-block: 3.2rem; }
   .hero-intro { font-size: 1rem; }
   .genre-grid, .work-grid { grid-template-columns: 1fr; }
   .genre-card { min-height: 0; }
