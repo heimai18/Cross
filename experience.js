@@ -10,6 +10,7 @@ try {
 }
 
 siteMusic.volume = 0.38;
+siteMusic.autoplay = musicEnabled;
 
 function updateMusicControls() {
   const playing = musicEnabled && !siteMusic.paused && !siteMusic.error;
@@ -29,6 +30,7 @@ function startMusic() {
 
 function toggleMusic() {
   musicEnabled = !musicEnabled || siteMusic.paused;
+  siteMusic.autoplay = musicEnabled;
   try {
     localStorage.setItem(musicPreferenceKey, musicEnabled ? "on" : "off");
   } catch {
@@ -50,11 +52,12 @@ document.addEventListener("click", (event) => {
 
 updateMusicControls();
 startMusic();
+window.addEventListener("pageshow", startMusic);
 
 
-// 点击首页任意处或按 Escape 立即展开。消耗跳过操作，避免误入导航链接。
+// 点击画面或按 Escape 立即展开。配乐按钮可在开场中独立操作。
 document.addEventListener("click", (event) => {
-  if (!document.querySelector(".desk.playing")) return;
+  if (event.target.closest("[data-music-toggle]") || !document.querySelector(".desk.playing")) return;
   event.preventDefault();
   event.stopImmediatePropagation();
   finishOpening();
