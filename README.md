@@ -1,0 +1,41 @@
+# 悬疑索引
+
+悬疑推理指南的本地原型，包含本格派、社会派和七部样例作品。网站可按关键词、媒介和流派浏览，作品详情提供无剧透介绍与原著、改编关联。
+
+## 打开原型
+
+在文件资源管理器中双击 `index.html`，即可在浏览器里打开。修改文件并保存后，刷新页面查看。
+
+- `catalog.js` 存放流派介绍、作品资料和来源。
+- `app.js` 负责页面导航、渲染和作品筛选。
+- `styles.css` 负责排版、颜色和手机适配。
+
+## 在这个项目里用 Git
+
+在项目目录打开 PowerShell，先运行 `git status --short --branch`。文件名旁的 `M` 表示文件已修改，`??` 表示 Git 还没跟踪这个文件。
+
+可以在 `catalog.js` 里修改一句推荐语，保存并刷新网页确认后，再执行下列命令。
+
+```powershell
+git status --short --branch
+git diff -- catalog.js
+git add -- catalog.js
+git diff --staged
+git commit -m "更新一条作品推荐语"
+git log --oneline -5
+```
+
+`git diff` 查看还未暂存的更改。确认后用 `git add` 把文件放进下次提交，`git diff --staged` 查看这次准备记录的内容。每次提交完成后，`git log` 可以查看记录。只查看状态、差异和历史的命令可以随时运行。
+
+如果提交时 Git 提示需要署名，先设置这个仓库的用户名和邮箱，再重新提交。把示例里的姓名和邮箱换成你希望出现在提交记录中的信息。
+
+```powershell
+git config --local user.name "你的名字"
+git config --local user.email "你的邮箱"
+```
+
+## 封面图
+
+`assets/reading-room.png` 使用内置 ImageGen 生成。生成提示词如下。
+
+> Use case: photorealistic-natural. Editorial cover photograph for a Chinese mystery fiction guide. Landscape 3:2. A dark walnut library table with an old closed oxblood clothbound book, a single unmarked cream envelope and a simple metal desk lamp partially visible, with amber light falling diagonally across the book and envelope. At the back, a shadowy wood-paneled reading room and rain-blurred windows. Photograph from a seated viewpoint, with the book and envelope on the right half and mostly dark shadow on the left. Restrained, tactile film grain, black-brown shadows, deep wine red and soft ochre, art-directed like an independent literary magazine. No people, readable text, symbols, brands, weapons, or watermarks.
