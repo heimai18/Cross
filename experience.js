@@ -55,21 +55,14 @@ startMusic();
 window.addEventListener("pageshow", startMusic);
 
 
-// 点击画面或按 Escape 立即展开。配乐按钮可在开场中独立操作。
 document.addEventListener("click", (event) => {
-  if (event.target.closest("[data-music-toggle]") || !document.querySelector(".desk.playing")) return;
-  event.preventDefault();
-  event.stopImmediatePropagation();
-  finishOpening();
-}, true);
+  const trigger = event.target.closest("[data-open-book]");
+  if (trigger) openArchiveBook(trigger);
+});
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") finishOpening();
+  if (event.key === "Escape") finishOpening(document.querySelector(".desk.playing"));
 });
-document.querySelector("[data-replay-intro]").addEventListener("click", () => {
-  if (document.querySelector(".desk")) playOpening();
-  else {
-    window.addEventListener("hashchange", playOpening, { once: true });
-    location.hash = "#/";
-  }
+document.querySelector("[data-close-book]").addEventListener("click", () => {
+  const desk = document.querySelector(".desk.is-open");
+  if (desk) closeArchiveBook(desk);
 });
-playOpening();

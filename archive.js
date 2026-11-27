@@ -11,40 +11,28 @@ const archiveNavigation = [
   ["悬疑推理电视剧推荐", "#/shelf/series"],
 ];
 const shelfTypes = { books: "书籍", films: "电影", series: "剧集" };
-const archiveFilms = [
-  ["caligari", "卡里加里博士的小屋", 1920],
-  ["fantomas", "芳托马斯：死人杀人", 1913],
-];
+let archiveOpened = false;
+let openingTimer;
 
 function archiveHome() {
   const letters = [...archiveText.quote].map((letter, i) =>
     `<span aria-hidden="true" style="--letter:${i}">${letter}</span>`).join("");
-  const leaves = Array.from({ length: 10 }, (_, i) => {
-    const [asset, title, year] = archiveFilms[i % archiveFilms.length];
-    return `
-      <div class="turn-leaf" style="--leaf:${i}">
-        <figure class="film-inset">
-          <img src="assets/${asset}-leaf-${Math.floor(i / archiveFilms.length) + 1}.webp" alt="" width="360" height="270">
-          <figcaption>${title} · ${year}</figcaption>
-        </figure>
-        <i class="page-curl"></i>
-      </div>`;
-  }).join("");
-  return `<section class="desk" aria-label="档案馆首页">
-    <div class="study-photo" aria-hidden="true">
-      <div class="table-reveal"></div>
-      <div class="photo-book"></div>
+  return `<section class="desk${archiveOpened ? " is-open" : ""}" aria-label="档案馆首页">
+    <div class="study-photo">
+      <div class="table-reveal" aria-hidden="true"></div>
+      <div class="photo-book" aria-hidden="true"><span class="photo-cover-title">${archiveText.title}</span></div>
+      <button type="button" class="book-cover-trigger" data-open-book
+        aria-label="打开《${archiveText.title}》" aria-controls="archive-spread"${archiveOpened ? " hidden" : ""}></button>
     </div>
-    <div class="book-float"><div class="archive-book">
+    <div class="book-float" id="archive-spread"${archiveOpened ? "" : " inert"}><div class="archive-book">
       <section class="paper left-paper"><div class="inscription">
-        <h1>${archiveText.title}</h1>
+        <h1 tabindex="-1">${archiveText.title}</h1>
         <p class="archive-quote" aria-label="${archiveText.quote}">${letters}</p>
         <p class="archive-tagline">${archiveText.tagline}</p>
       </div></section>
       <section class="paper right-paper"><nav aria-label="档案馆导航" class="archive-nav">
         ${archiveNavigation.map(([label, href]) => `<a href="${href}">${label}</a>`).join("")}
       </nav></section>
-      <div class="leaf-stack" aria-hidden="true">${leaves}</div>
       <div class="hardcover" aria-hidden="true"><span class="cover-name">${archiveText.title}</span>
         <span class="spine-name">${archiveText.title}</span></div>
     </div></div>
@@ -63,23 +51,36 @@ function alignPhotoBook(desk) {
   desk.style.setProperty("--rise-scale", String(scale));
 }
 
-// CSS 控制整段时间线。自动结束与主动跳过共用清理逻辑。
-let openingTimer;
-function finishOpening() {
+// 展开状态在当前标签页的站内导航之间保留。
+function finishOpening(desk) {
   clearTimeout(openingTimer);
-  const desk = document.querySelector(".desk.playing");
-  if (!desk) return;
+  if (!desk?.isConnected || !desk.classList.contains("playing")) return;
+  archiveOpened = true;
   desk.classList.remove("playing");
-  desk.querySelector(".archive-nav").inert = false;
+  desk.classList.add("is-open");
+  desk.querySelector(".book-float").inert = false;
+  desk.querySelector("h1").focus({ preventScroll: true });
 }
-function playOpening() {
-  finishOpening();
-  const desk = document.querySelector(".desk");
-  if (!desk || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+function openArchiveBook(trigger) {
+  const desk = trigger.closest(".desk");
+  if (trigger.hidden || desk.classList.contains("playing")) return;
   alignPhotoBook(desk);
-  desk.querySelector(".archive-nav").inert = true;
-  void desk.offsetWidth;
+  trigger.hidden = true;
   desk.classList.add("playing");
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    finishOpening(desk);
+    return;
+  }
+  clearTimeout(openingTimer);
   const duration = getComputedStyle(desk).getPropertyValue("--opening-duration");
-  openingTimer = setTimeout(finishOpening, Number.parseFloat(duration) || 12400);
+  openingTimer = setTimeout(() => finishOpening(desk), Number.parseFloat(duration) || 1550);
+}
+
+function closeArchiveBook(desk) {
+  archiveOpened = false;
+  desk.classList.remove("is-open");
+  desk.querySelector(".book-float").inert = true;
+  const trigger = desk.querySelector("[data-open-book]");
+  trigger.hidden = false;
+  trigger.focus({ preventScroll: true });
 }
