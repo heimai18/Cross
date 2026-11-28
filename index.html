@@ -15,6 +15,7 @@
     <script src="community.js" defer></script>
     <script src="app.js" defer></script>
     <script src="ghost-cursor.js" defer></script>
+    <script src="brand-plasma.js" defer></script>
   </head>
   <body>
     <canvas id="ghost-background" width="1" height="1" aria-hidden="true"></canvas>
@@ -22,8 +23,10 @@
     <header class="masthead">
       <div class="shell masthead-inner">
         <div class="brand-lockup">
-          <button class="brand-symbol" type="button" aria-label="旋转 CrossRoad 图标" aria-pressed="false" title="旋转图标">
-            <img src="assets/crossroad.svg" alt="" width="33" height="33">
+          <button class="brand-symbol" type="button" aria-label="顺时针旋转 CrossRoad 图标 45 度" title="旋转图标">
+            <span class="brand-mark" aria-hidden="true">
+              <canvas class="brand-plasma" width="84" height="84"></canvas>
+            </span>
           </button>
           <a class="brand" href="#/">CrossRoad</a>
         </div>

@@ -8,7 +8,7 @@
 
 首页打开后即可搜索作品、作者、导演或题材，也可以通过目录和分类卡片浏览。滚动时顶部导航和目录保持固定。桌面目录位于左侧，手机上从顶部「档案目录」展开。`archive.js` 中的 `featuredIds` 决定首页精选的作品和顺序。
 
-点击导航栏的 CrossRoad 图标可在斜向路口和正向路口之间切换。图标源文件为 `assets/crossroad.svg`，浏览器标签页也使用同一个图标。
+鼠标每次移入 CrossRoad 图标，图标顺时针转 45 度，移出时保留角度。触屏可轻点，键盘可用 Enter 或空格。白色轮廓使用 [React Bits Plasma](https://www.reactbits.dev/backgrounds/plasma) 动效。浏览器标签页使用 `assets/crossroad.svg` 的静态图标。
 
 ## 排行榜和读者讨论
 

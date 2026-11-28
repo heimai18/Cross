@@ -106,20 +106,28 @@ h1, h2, h3 { font-family: var(--serif); line-height: 1.24; }
   padding: 0;
   border: 1px solid #36363d;
   border-radius: .68rem;
-  background: #08080a;
+  background: #000;
   transition: border-color .2s ease-out;
 }
-.brand-symbol:hover, .brand-symbol[aria-pressed="true"] { border-color: #777782; }
-.brand-symbol img {
+.brand-symbol:is(:hover, :focus-visible) { border-color: #777782; }
+.brand-mark {
   display: block;
   width: 80%;
   height: 80%;
-  transform: rotate(0deg);
+  background: #c8c8d2;
+  mask: url("assets/crossroad.svg") center / contain no-repeat luminance;
+  transform: rotate(var(--brand-rotation, 0deg));
   transition: transform .46s cubic-bezier(.22,.8,.25,1);
 }
-.brand-symbol[aria-pressed="true"] img { transform: rotate(45deg); }
+.brand-plasma {
+  display: block;
+  width: 100%;
+  height: 100%;
+  mix-blend-mode: screen;
+}
 @media (prefers-reduced-motion: reduce) {
-  .brand-symbol, .brand-symbol img { transition: none; }
+  .brand-symbol, .brand-mark { transition: none; }
+  .brand-plasma { display: none; }
 }
 .masthead nav { display: flex; align-items: center; gap: clamp(.75rem, 2.6vw, 2rem); }
 .masthead nav a {
