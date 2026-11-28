@@ -124,8 +124,12 @@ h1, h2, h3 { font-family: var(--serif); line-height: 1.24; }
   height: 100%;
   mix-blend-mode: lighten;
   pointer-events: none;
-  transform: rotate(var(--brand-rotation, 0deg));
+  transform: rotate(0deg);
   transition: transform .46s cubic-bezier(.22,.8,.25,1);
+}
+.brand-symbol.is-previewing .brand-mark { transform: rotate(45deg); }
+@media (hover: hover) {
+  .brand-lockup:hover .brand-mark { transform: rotate(45deg); }
 }
 .brand-material, .brand-tips {
   grid-area: 1 / 1;

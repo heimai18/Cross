@@ -9,19 +9,17 @@ directory.innerHTML = archiveDirectory();
 const directoryLinks = directory.querySelectorAll("a");
 const brandSymbol = document.querySelector(".brand-symbol");
 
-let brandRotation = 0;
-function rotateBrand() {
-  brandRotation += 45;
-  brandSymbol.style.setProperty("--brand-rotation", brandRotation + "deg");
+let brandPreviewTimer;
+function previewBrandRotation() {
+  brandSymbol.classList.add("is-previewing");
+  clearTimeout(brandPreviewTimer);
+  brandPreviewTimer = setTimeout(() => brandSymbol.classList.remove("is-previewing"), 580);
 }
-brandSymbol.addEventListener("pointerenter", (event) => {
-  if (event.pointerType !== "touch") rotateBrand();
-});
 brandSymbol.addEventListener("pointerup", (event) => {
-  if (event.pointerType === "touch") rotateBrand();
+  if (event.pointerType === "touch") previewBrandRotation();
 });
 brandSymbol.addEventListener("click", (event) => {
-  if (event.detail === 0) rotateBrand();
+  if (event.detail === 0) previewBrandRotation();
 });
 directoryButton.addEventListener("click", () => {
   const expanded = directoryButton.getAttribute("aria-expanded") === "true";
