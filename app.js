@@ -3,7 +3,25 @@ const navigationLinks = document.querySelectorAll("[data-section]");
 const genreIndex = new Map(genres.map((genre) => [genre.id, genre]));
 const workIndex = new Map(works.map((work) => [work.id, work]));
 const filters = { query: "", type: "", genre: "" };
-let headingOrigin;
+const directory = document.querySelector("#archive-directory");
+const directoryButton = document.querySelector(".directory-toggle");
+directory.innerHTML = archiveDirectory();
+const directoryLinks = directory.querySelectorAll("a");
+
+directoryButton.addEventListener("click", () => {
+  const expanded = directoryButton.getAttribute("aria-expanded") === "true";
+  directoryButton.setAttribute("aria-expanded", String(!expanded));
+});
+directory.parentElement.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || directoryButton.getAttribute("aria-expanded") !== "true") return;
+  directoryButton.setAttribute("aria-expanded", "false");
+  directoryButton.focus();
+});
+directory.addEventListener("click", (event) => {
+  if (event.target.closest("a")?.hash !== location.hash || directoryButton.getAttribute("aria-expanded") !== "true") return;
+  directoryButton.setAttribute("aria-expanded", "false");
+  directoryButton.focus();
+});
 
 const reduceReadingMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const entryObserver = typeof IntersectionObserver === "function" ? new IntersectionObserver((entries, observer) => {
@@ -19,7 +37,7 @@ const entryObserver = typeof IntersectionObserver === "function" ? new Intersect
   }
 }, { threshold: .16 }) : null;
 
-// 在书页上移动柔光。委托到正文，筛选或切换章节后新链接也能使用。
+// 委托到正文，让筛选或导航后出现的新卡片也能使用柔光。
 main.addEventListener("pointermove", (event) => {
   if (event.pointerType === "touch" || reduceReadingMotion.matches) return;
   const target = event.target.closest("[data-reading-light]");
@@ -70,7 +88,7 @@ function workList(items) {
 function genreList() {
   return `<ul class="genre-grid">${genres.map((genre) => `
     <li>
-      <a class="genre-card genre-${genre.id}" href="#/genres/${genre.id}">
+      <a class="genre-card" href="#/genres/${genre.id}" data-reading-light>
         <h3>${genre.name}</h3>
         <p class="genre-question">${genre.question}</p>
         ${tags(genre.tags)}
@@ -220,50 +238,13 @@ function workPage(work) {
     </article>`;
 }
 
-// 内页保留标题过渡，首页入口直接进入目标页面。
-document.addEventListener("click", (event) => {
-  if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-  if (document.body.classList.contains("archive-home") || reduceReadingMotion.matches) return;
-  const link = event.target.closest('a[href^="#/"]');
-  if (!link || link.hash === "#/" || link.hash === location.hash) return;
-  const label = link.querySelector("h3") || link;
-  const text = label.textContent.trim();
-  const range = document.createRange();
-  range.selectNodeContents(label);
-  const rect = range.getBoundingClientRect();
-  headingOrigin = { hash: link.hash, left: rect.left, top: rect.top, text, fontSize: parseFloat(getComputedStyle(label).fontSize) };
-});
-
-function moveChapterTitle(origin, target) {
-  if (!origin || !target || !target.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const rect = target.getBoundingClientRect();
-  const style = getComputedStyle(target);
-  const copy = document.createElement("span");
-  copy.className = "turning-title";
-  copy.setAttribute("aria-hidden", "true");
-  copy.textContent = origin.text || target.textContent;
-  Object.assign(copy.style, {
-    left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`,
-    font: `${style.fontWeight} ${style.fontSize}/${style.lineHeight} ${style.fontFamily}`,
-  });
-  document.body.append(copy);
-  copy.animate([
-    { transform: `translate(${origin.left - rect.left}px, ${origin.top - rect.top}px) scale(${origin.fontSize / parseFloat(style.fontSize)})`, opacity: .98 },
-    { offset: .78, opacity: .98 },
-    { transform: "translate(0, 0) scale(1)", opacity: 0 },
-  ], { duration: 460, easing: "cubic-bezier(.22,.8,.24,1)" }).finished.then(() => copy.remove(), () => copy.remove());
-  target.animate([{ opacity: 0 }, { offset: .76, opacity: 0 }, { opacity: 1 }], { duration: 460 });
-  target.closest(".reading-frame").classList.add("chapter-turn");
-}
-
 function render(focusMain = false) {
-  const origin = headingOrigin?.hash === location.hash ? headingOrigin : null;
-  headingOrigin = null;
   const route = location.hash.startsWith("#/") ? location.hash.slice(2) : "";
   const [path, query = ""] = route.split("?", 2);
   const [section, id, extra] = path.split("/");
   const genre = genreIndex.get(id);
   const work = workIndex.get(id);
+  let directoryPath = path;
   let groups = [];
   let page = { title: "找不到页面", html: '<section class="chapter"><h1>找不到页面</h1><p><a class="text-link" href="#/">返回首页</a></p></section>' };
   if (!path) {
@@ -289,17 +270,22 @@ function render(focusMain = false) {
     if (work) {
       page = { title: work.title, html: workPage(work) };
       groups = [{ name: work.type, items: works.filter((entry) => entry.type === work.type) }];
+      const shelfId = Object.keys(shelves).find((key) => shelves[key].type === work.type);
+      directoryPath = shelfId ? "shelf/" + shelfId : "works";
     }
   }
 
-  document.body.classList.toggle("archive-home", !path);
   entryObserver?.disconnect();
-  main.innerHTML = path ? `<div class="reading-frame shell"><div class="reading-leaf">${page.html}</div>
+  main.innerHTML = path ? `<div class="catalog-layout">${page.html}
     ${groups.length ? rankingPanel(groups) : ""}</div>` : page.html;
   document.title = page.title ? `${page.title} | 悬疑档案馆` : "悬疑档案馆";
   for (const link of navigationLinks) {
     const active = link.dataset.section === (section === "shelf" ? "works" : section || "home");
     if (active) link.setAttribute("aria-current", id ? "location" : "page");
+    else link.removeAttribute("aria-current");
+  }
+  for (const link of directoryLinks) {
+    if (link.hash.slice(2) === directoryPath) link.setAttribute("aria-current", directoryPath === path ? "page" : "location");
     else link.removeAttribute("aria-current");
   }
   if (main.querySelector(".filter-form")) {
@@ -320,10 +306,10 @@ function render(focusMain = false) {
     for (const item of main.querySelectorAll(".work-grid > li, .genre-grid > li")) entryObserver.observe(item);
   }
   if (focusMain) {
+    directoryButton.setAttribute("aria-expanded", "false");
     main.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }
-  if (path) moveChapterTitle(origin, main.querySelector("h1"));
 }
 
 main.addEventListener("submit", (event) => {

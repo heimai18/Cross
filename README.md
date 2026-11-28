@@ -6,7 +6,7 @@
 
 在 Windows 中双击 `打开网站.cmd`。也可在项目目录用 Node.js 22.13 或更新版本运行 `node archive-server.mjs`，再打开 [本机档案馆](http://127.0.0.1:4196/)。直接双击 `index.html` 可以浏览首页和作品资料。
 
-首页打开后即可搜索作品、作者、导演或题材，也可以通过左侧目录和分类卡片浏览。手机上可用搜索框和分类卡片进入对应栏目。`archive.js` 中的 `featuredIds` 决定首页精选的作品和顺序。
+首页打开后即可搜索作品、作者、导演或题材，也可以通过目录和分类卡片浏览。桌面左侧目录在站内切换和页面滚动时保留，手机上可通过顶部「档案目录」展开。`archive.js` 中的 `featuredIds` 决定首页精选的作品和顺序。
 
 ## 排行榜和读者讨论
 
@@ -16,9 +16,9 @@
 
 - `catalog.js` 存放流派介绍、作品资料和来源。
 - `app.js` 负责页面导航、渲染和作品筛选。
-- `styles.css` 负责排版、颜色和手机适配。
+- `styles.css` 负责全站配色、目录和响应式布局。
 - `archive.js` 和 `home.css` 负责首页内容和样式。
-- `reading.css` 负责书页内页，`community.js` 和 `archive-server.mjs` 负责排行榜、评分和评论。
+- `reading.css` 负责流派、作品列表、详情和榜单样式，`community.js` 和 `archive-server.mjs` 负责排行榜、评分和评论。
 
 ### 序章素材
 

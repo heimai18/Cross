@@ -26,9 +26,15 @@
         </nav>
       </div>
     </header>
-    <main id="main-content" tabindex="-1">
-      <noscript><p class="shell">请启用 JavaScript，以浏览流派和作品。</p></noscript>
-    </main>
+    <div class="shell archive-layout">
+      <aside class="archive-sidebar" aria-label="站内目录">
+        <button class="directory-toggle" type="button" aria-controls="archive-directory" aria-expanded="false">档案目录</button>
+        <nav id="archive-directory" aria-label="档案目录"></nav>
+      </aside>
+      <main id="main-content" tabindex="-1">
+        <noscript><p>请启用 JavaScript，以浏览流派和作品。</p></noscript>
+      </main>
+    </div>
     <footer class="site-footer">
       <div class="shell footer-inner">
         <a class="brand" href="#/">悬疑档案馆</a>
