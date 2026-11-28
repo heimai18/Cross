@@ -103,10 +103,10 @@ async function community(req, res, path) {
 const types = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8", ".png": "image/png", ".jpg": "image/jpeg",
-  ".webp": "image/webp", ".svg": "image/svg+xml",
+  ".webp": "image/webp",
 };
 const pages = new Set(["/index.html", "/styles.css", "/home.css", "/reading.css",
-  "/catalog.js", "/archive.js", "/app.js", "/community.js", "/ghost-cursor.js", "/brand-plasma.js"]);
+  "/catalog.js", "/archive.js", "/app.js", "/community.js", "/ghost-cursor.js"]);
 
 async function serve(req, res, path) {
   if (path === "/") path = "/index.html";

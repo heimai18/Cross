@@ -6,7 +6,7 @@
     <meta name="description" content="从本格解谜到社会派悬疑，按阅读和观影口味找作品。">
     <meta name="theme-color" content="#111116">
     <title>CrossRoad</title>
-    <link rel="icon" type="image/svg+xml" href="assets/crossroad.svg">
+    <link rel="icon" type="image/png" href="assets/crossroad-poster.png">
     <link rel="stylesheet" href="styles.css">
     <link rel="stylesheet" href="reading.css">
     <link rel="stylesheet" href="home.css">
@@ -15,7 +15,6 @@
     <script src="community.js" defer></script>
     <script src="app.js" defer></script>
     <script src="ghost-cursor.js" defer></script>
-    <script src="brand-plasma.js" defer></script>
   </head>
   <body>
     <canvas id="ghost-background" width="1" height="1" aria-hidden="true"></canvas>
@@ -25,7 +24,10 @@
         <div class="brand-lockup">
           <button class="brand-symbol" type="button" aria-label="顺时针旋转 CrossRoad 图标 45 度" title="旋转图标">
             <span class="brand-mark" aria-hidden="true">
-              <canvas class="brand-plasma" width="84" height="84"></canvas>
+              <picture>
+                <source media="(prefers-reduced-motion: no-preference)" type="image/webp" srcset="assets/crossroad-motion.webp">
+                <img src="assets/crossroad-poster.png" width="128" height="128" alt="" draggable="false">
+              </picture>
             </span>
           </button>
           <a class="brand" href="#/">CrossRoad</a>

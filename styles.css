@@ -104,30 +104,38 @@ h1, h2, h3 { font-family: var(--serif); line-height: 1.24; }
   width: 2.65rem;
   height: 2.65rem;
   padding: 0;
-  border: 1px solid #36363d;
-  border-radius: .68rem;
-  background: #000;
-  transition: border-color .2s ease-out;
+  border: 0;
+  border-radius: .25rem;
+  background: transparent;
 }
-.brand-symbol:is(:hover, :focus-visible) { border-color: #777782; }
 .brand-mark {
-  display: block;
-  width: 80%;
-  height: 80%;
-  background: #c8c8d2;
-  mask: url("assets/crossroad.svg") center / contain no-repeat luminance;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  width: 100%;
+  height: 100%;
+  mix-blend-mode: lighten;
+  pointer-events: none;
   transform: rotate(var(--brand-rotation, 0deg));
   transition: transform .46s cubic-bezier(.22,.8,.25,1);
 }
-.brand-plasma {
+.brand-mark::before {
+  content: "";
+  grid-area: 1 / 1;
+  background: url("assets/crossroad-poster.png") center / contain no-repeat;
+  opacity: .46;
+}
+.brand-mark picture {
+  grid-area: 1 / 1;
+  min-width: 0;
+  mix-blend-mode: lighten;
+}
+.brand-mark img {
   display: block;
   width: 100%;
   height: 100%;
-  mix-blend-mode: screen;
 }
 @media (prefers-reduced-motion: reduce) {
-  .brand-symbol, .brand-mark { transition: none; }
-  .brand-plasma { display: none; }
+  .brand-mark { transition: none; }
 }
 .masthead nav { display: flex; align-items: center; gap: clamp(.75rem, 2.6vw, 2rem); }
 .masthead nav a {
@@ -269,5 +277,5 @@ h1, h2, h3 { font-family: var(--serif); line-height: 1.24; }
   .masthead nav a { font-size: .83rem; }
   .brand { font-size: 1.15rem; }
   .brand-lockup { gap: .46rem; }
-  .brand-symbol { width: 2.3rem; height: 2.3rem; border-radius: .58rem; }
+  .brand-symbol { width: 2.3rem; height: 2.3rem; }
 }
