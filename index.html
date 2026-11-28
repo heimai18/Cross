@@ -27,6 +27,13 @@
             <feFuncB type="table" tableValues="0 .30 .64 .83 .94 1"/>
           </feComponentTransfer>
         </filter>
+        <linearGradient id="crossroad-tip-light" x1="64" y1="0" x2="64" y2="44" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#fff"/>
+          <stop offset=".42" stop-color="#fff" stop-opacity=".96"/>
+          <stop offset=".62" stop-color="#f7f2ff" stop-opacity=".8"/>
+          <stop offset="1" stop-color="#dad0fb" stop-opacity="0"/>
+        </linearGradient>
+        <path id="crossroad-tip" d="M55.5 44V10.5a8.5 8.5 0 0 1 17 0V44Z" fill="url(#crossroad-tip-light)"/>
       </defs>
     </svg>
     <canvas id="ghost-background" width="1" height="1" aria-hidden="true"></canvas>
@@ -36,10 +43,18 @@
         <div class="brand-lockup">
           <button class="brand-symbol" type="button" aria-label="顺时针旋转 CrossRoad 图标 45 度" title="旋转图标">
             <span class="brand-mark" aria-hidden="true">
-              <picture>
-                <source media="(prefers-reduced-motion: no-preference)" type="image/webp" srcset="assets/crossroad-motion.webp">
-                <img src="assets/crossroad-poster.png" width="128" height="128" alt="" draggable="false">
-              </picture>
+              <span class="brand-material">
+                <picture>
+                  <source media="(prefers-reduced-motion: no-preference)" type="image/webp" srcset="assets/crossroad-motion.webp">
+                  <img src="assets/crossroad-poster.png" width="128" height="128" alt="" draggable="false">
+                </picture>
+              </span>
+              <svg class="brand-tips" viewBox="0 0 128 128" focusable="false">
+                <use href="#crossroad-tip" transform="rotate(45 64 64)"/>
+                <use href="#crossroad-tip" transform="rotate(135 64 64)"/>
+                <use href="#crossroad-tip" transform="rotate(225 64 64)"/>
+                <use href="#crossroad-tip" transform="rotate(315 64 64)"/>
+              </svg>
             </span>
           </button>
           <a class="brand" href="#/">CrossRoad</a>

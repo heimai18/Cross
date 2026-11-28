@@ -124,22 +124,32 @@ h1, h2, h3 { font-family: var(--serif); line-height: 1.24; }
   height: 100%;
   mix-blend-mode: lighten;
   pointer-events: none;
-  filter: url("#crossroad-violet");
   transform: rotate(var(--brand-rotation, 0deg));
   transition: transform .46s cubic-bezier(.22,.8,.25,1);
 }
-.brand-mark::before {
+.brand-material, .brand-tips {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+}
+.brand-tips { z-index: 1; }
+.brand-material {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  filter: url("#crossroad-violet");
+}
+.brand-material::before {
   content: "";
   grid-area: 1 / 1;
   background: url("assets/crossroad-poster.png") center / contain no-repeat;
   opacity: .46;
 }
-.brand-mark picture {
+.brand-material picture {
   grid-area: 1 / 1;
   min-width: 0;
   mix-blend-mode: lighten;
 }
-.brand-mark img {
+.brand-material img {
   display: block;
   width: 100%;
   height: 100%;
