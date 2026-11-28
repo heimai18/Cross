@@ -20,7 +20,9 @@ function archiveHome() {
   return `<section class="desk${archiveOpened ? " is-open" : ""}" aria-label="档案馆首页">
     <div class="study-photo">
       <div class="table-reveal" aria-hidden="true"></div>
-      <div class="photo-book" aria-hidden="true"><span class="photo-cover-title">${archiveText.title}</span></div>
+      <div class="photo-book-travel" aria-hidden="true">
+        <div class="photo-book"><span class="photo-cover-title">${archiveText.title}</span></div>
+      </div>
       <button type="button" class="book-cover-trigger" data-open-book
         aria-label="打开《${archiveText.title}》" aria-controls="archive-spread"${archiveOpened ? " hidden" : ""}></button>
     </div>
@@ -39,16 +41,20 @@ function archiveHome() {
   </section>`;
 }
 
-// 让照片中的书先对齐原图，再朝实际渲染的封面中心移动。
+// 抬起时固定近侧书边。移向正前方时，把这条边对准立起封皮的底部。
 function alignPhotoBook(desk) {
   const photo = desk.querySelector(".study-photo").getBoundingClientRect();
+  const book = desk.querySelector(".archive-book").getBoundingClientRect();
   const cover = desk.querySelector(".right-paper").getBoundingClientRect();
-  const x = cover.left + cover.width / 2 - (photo.left + photo.width * 0.765);
-  const y = cover.top + cover.height / 2 - (photo.top + photo.height * 0.598);
-  const scale = cover.height / (photo.width * 0.33);
-  desk.style.setProperty("--rise-x", `${x - cover.width / 2}px`);
-  desk.style.setProperty("--rise-y", `${y}px`);
-  desk.style.setProperty("--rise-scale", String(scale));
+  const photoStyle = getComputedStyle(desk);
+  const pivotX = Number.parseFloat(photoStyle.getPropertyValue("--book-pivot-x")) / 100;
+  const pivotY = Number.parseFloat(photoStyle.getPropertyValue("--book-pivot-y")) / 100;
+  const x = book.left + book.width / 2 - (photo.left + photo.width * pivotX);
+  const y = cover.bottom - (photo.top + photo.height * pivotY);
+  desk.style.setProperty("--travel-x", `${x}px`);
+  desk.style.setProperty("--travel-y", `${y}px`);
+  desk.style.setProperty("--travel-scale-x", String(cover.width / (photo.width * 0.23)));
+  desk.style.setProperty("--travel-scale-y", String(cover.height / (photo.height * 0.36)));
 }
 
 // 展开状态在当前标签页的站内导航之间保留。
@@ -73,7 +79,8 @@ function openArchiveBook(trigger) {
   }
   clearTimeout(openingTimer);
   const duration = getComputedStyle(desk).getPropertyValue("--opening-duration");
-  openingTimer = setTimeout(() => finishOpening(desk), Number.parseFloat(duration) || 1550);
+  openingTimer = setTimeout(() => finishOpening(desk), Number.parseFloat(duration) || 2650);
+  return true;
 }
 
 function closeArchiveBook(desk) {

@@ -3,6 +3,7 @@ const navigationLinks = document.querySelectorAll("[data-section]");
 const genreIndex = new Map(genres.map((genre) => [genre.id, genre]));
 const workIndex = new Map(works.map((work) => [work.id, work]));
 const filters = { query: "", type: "", genre: "" };
+let headingOrigin;
 
 function tags(items) {
   return '<ul class="tags" aria-label="题材标签">' +
@@ -13,15 +14,26 @@ function workMeta(work) {
   return [work.type, work.creator, work.year].filter(Boolean).join(" · ");
 }
 
+function artwork(work) {
+  return `<span class="work-art" data-art-type="${work.type}" data-art-genre="${work.genre}">
+    ${work.art ? `<img loading="lazy" src="assets/covers/${work.id}.webp" alt="${work.title}${work.type === "书籍" ? "封面" : "海报"}" width="320" height="460">`
+      : `<span class="original-jacket" role="img" aria-label="${work.title}的档案馆配图">
+        <strong>${work.title}</strong><small>${work.creator}</small></span>`}
+  </span>`;
+}
+
 function workCard(work) {
   const genre = genreIndex.get(work.genre);
   return `
     <li>
       <a class="work-card" href="#/works/${work.id}">
-        <div class="work-meta">${workMeta(work)}</div>
-        <h3>${work.title}</h3>
-        <p>${work.description}</p>
-        <div class="work-genre">${genre.name} · ${work.tags[0]}</div>
+        ${artwork(work)}
+        <div class="work-card-copy">
+          <p class="work-meta">${workMeta(work)}</p>
+          <h3>${work.title}</h3>
+          <p>${work.description}</p>
+          <div class="work-genre">${genre.name} · ${work.tags[0]}</div>
+        </div>
       </a>
     </li>`;
 }
@@ -43,8 +55,8 @@ function genreList() {
 
 function genreOverview() {
   return `
-    <section class="shell page">
-      <h1>流派指南</h1>
+    <section class="chapter">
+      <h1>七大主流悬疑推理流派</h1>
       <p class="page-intro">有些故事邀请你比对线索，有些故事让你追问动机。从你最想弄清的问题开始。</p>
       ${genreList()}
     </section>`;
@@ -54,7 +66,7 @@ function genrePage(genre) {
   const similar = genreIndex.get(genre.related);
   const examples = works.filter((work) => work.genre === genre.id);
   return `
-    <article class="shell page">
+    <article class="chapter">
       <a class="back-link" href="#/genres">流派指南</a>
       <h1>${genre.name}</h1>
       <p class="page-intro">${genre.question}</p>
@@ -69,28 +81,28 @@ function genrePage(genre) {
       </section>` : ""}
       <section class="detail-section">
         <h2>代表作品</h2>
-        ${examples.length ? workList(examples) : `<p>${genre.examples.map((title) => `《${title}》`).join("、")}</p>`}
+        ${workList(examples)}
       </section>
     </article>`;
 }
 
-function worksPage() {
+function worksPage(title = "作品库", shelfType = "") {
   return `
-    <section class="shell page">
-      <h1>作品库</h1>
+    <section class="chapter">
+      <h1>${title}</h1>
       <p class="page-intro">按流派和媒介浏览书籍、电影与剧集。</p>
       <form class="filter-form" role="search">
         <label class="search-field">关键词
           <input name="query" type="search" placeholder="搜作品名、作者或导演">
         </label>
-        <label>媒介
+        ${shelfType ? "" : `<label>媒介
           <select name="type">
             <option value="">全部媒介</option>
             <option>书籍</option>
             <option>电影</option>
             <option>剧集</option>
           </select>
-        </label>
+        </label>`}
         <label>流派
           <select name="genre">
             <option value="">全部流派</option>
@@ -108,7 +120,7 @@ function connectFilters() {
   const form = main.querySelector("form");
   const count = main.querySelector("#result-count");
   const results = main.querySelector("#work-results");
-  const fields = Object.keys(filters);
+  const fields = Object.keys(filters).filter((field) => form.elements.namedItem(field));
   for (const field of fields) {
     form.elements.namedItem(field).value = filters[field];
   }
@@ -142,12 +154,17 @@ function workPage(work) {
   const genre = genreIndex.get(work.genre);
   const related = workIndex.get(work.related);
   return `
-    <article class="shell page work-detail">
+    <article class="chapter work-detail">
       <a class="back-link" href="#/works">作品库</a>
-      <p class="work-meta">${workMeta(work)}</p>
-      <h1>${work.title}</h1>
-      ${work.originalTitle ? `<p class="original-title" lang="en">${work.originalTitle}</p>` : ""}
-      ${tags(work.tags)}
+      <div class="work-heading">
+        ${artwork(work)}
+        <div>
+          <p class="work-meta">${workMeta(work)}</p>
+          <h1>${work.title}</h1>
+          ${work.originalTitle ? `<p class="original-title" lang="en">${work.originalTitle}</p>` : ""}
+          ${tags(work.tags)}
+        </div>
+      </div>
       <section class="detail-section reading-width">
         <h2>无剧透简介</h2>
         <p>${work.description}</p>
@@ -162,31 +179,87 @@ function workPage(work) {
           <h2>${related.type === "书籍" ? "原著" : "影视改编"}</h2>
           ${workList([related])}
         </section>` : ""}
-      <p class="source-line">资料来源 <a class="text-link" href="${work.source.url}">${work.source.label}</a></p>
+      <p class="source-line">资料来源 <a class="text-link" href="${work.source.url}">${work.source.label}</a>
+      ${work.art ? ` · <a href="${work.art}" class="text-link">封面或海报出处</a>` : " · 封面为档案馆配图"}</p>
+      ${discussionMarkup()}
     </article>`;
 }
 
+// 记录点击文字的位置。路由更新后，同一段文字随纸页移动到新章节标题。
+document.addEventListener("click", (event) => {
+  if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  const link = event.target.closest('a[href^="#/"]');
+  if (!link || link.hash === (location.hash || "#/")) return;
+  const label = link.querySelector("h3") || link;
+  const text = label.textContent.trim();
+  const range = document.createRange();
+  range.selectNodeContents(label);
+  const rect = range.getBoundingClientRect();
+  headingOrigin = { hash: link.hash, left: rect.left, top: rect.top, text, fontSize: parseFloat(getComputedStyle(label).fontSize) };
+  document.dispatchEvent(new Event("archive:turn-page"));
+});
+
+function moveChapterTitle(origin, target) {
+  if (!origin || !target || !target.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const rect = target.getBoundingClientRect();
+  const style = getComputedStyle(target);
+  const copy = document.createElement("span");
+  copy.className = "turning-title";
+  copy.setAttribute("aria-hidden", "true");
+  copy.textContent = origin.text || target.textContent;
+  Object.assign(copy.style, {
+    left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`,
+    font: `${style.fontWeight} ${style.fontSize}/${style.lineHeight} ${style.fontFamily}`,
+  });
+  document.body.append(copy);
+  copy.animate([
+    { transform: `translate(${origin.left - rect.left}px, ${origin.top - rect.top}px) scale(${origin.fontSize / parseFloat(style.fontSize)})`, opacity: .98 },
+    { offset: .78, opacity: .98 },
+    { transform: "translate(0, 0) scale(1)", opacity: 0 },
+  ], { duration: 460, easing: "cubic-bezier(.22,.8,.24,1)" }).finished.then(() => copy.remove(), () => copy.remove());
+  target.animate([{ opacity: 0 }, { offset: .76, opacity: 0 }, { opacity: 1 }], { duration: 460 });
+  target.closest(".reading-frame").classList.add("chapter-turn");
+}
+
 function render(focusMain = false) {
+  const origin = headingOrigin?.hash === location.hash ? headingOrigin : null;
+  headingOrigin = null;
   const path = location.hash.startsWith("#/") ? location.hash.slice(2) : "";
   const [section, id, extra] = path.split("/");
   const genre = genreIndex.get(id);
   const work = workIndex.get(id);
-  let page = { title: "找不到页面", html: '<section class="shell page"><h1>找不到页面</h1><p><a class="text-link" href="#/">返回首页</a></p></section>' };
+  let groups = [];
+  let page = { title: "找不到页面", html: '<section class="chapter"><h1>找不到页面</h1><p><a class="text-link" href="#/">返回首页</a></p></section>' };
   if (!path) {
     page = { title: "", html: archiveHome() };
   } else if (section === "genres" && !extra) {
-    if (!id) page = { title: "流派指南", html: genreOverview() };
-    if (genre) page = { title: genre.name, html: genrePage(genre) };
+    if (!id) {
+      page = { title: "七大主流悬疑推理流派", html: genreOverview() };
+      groups = rankingGroups();
+    }
+    if (genre) {
+      page = { title: genre.name, html: genrePage(genre) };
+      groups = [{ name: genre.name, items: works.filter((entry) => entry.genre === id) }];
+    }
   } else if (section === "shelf" && Object.hasOwn(shelfTypes, id) && !extra) {
     Object.assign(filters, { type: shelfTypes[id], query: "", genre: "" });
-    page = { title: shelfTypes[id] + "推荐", html: worksPage() };
+    const title = archiveNavigation.find(([, href]) => href === "#/shelf/" + id)[0];
+    page = { title, html: worksPage(title, shelfTypes[id]) };
+    groups = [{ name: shelfTypes[id], items: works.filter((entry) => entry.type === shelfTypes[id]) }];
   } else if (section === "works" && !extra) {
-    if (!id) page = { title: "作品库", html: worksPage() };
-    if (work) page = { title: work.title, html: workPage(work) };
+    if (!id) {
+      page = { title: "作品库", html: worksPage() };
+      groups = Object.values(shelfTypes).map((type) => ({ name: type, items: works.filter((entry) => entry.type === type) }));
+    }
+    if (work) {
+      page = { title: work.title, html: workPage(work) };
+      groups = [{ name: work.type, items: works.filter((entry) => entry.type === work.type) }];
+    }
   }
 
   document.body.classList.toggle("archive-home", !path);
-  main.innerHTML = page.html;
+  main.innerHTML = path ? `<div class="reading-frame shell"><div class="reading-leaf">${page.html}</div>
+    ${groups.length ? rankingPanel(groups) : ""}</div>` : page.html;
   document.title = page.title ? `${page.title} | 悬疑档案馆` : "悬疑档案馆";
   for (const link of navigationLinks) {
     const active = link.dataset.section === (section || "home");
@@ -194,10 +267,15 @@ function render(focusMain = false) {
     else link.removeAttribute("aria-current");
   }
   if (main.querySelector(".filter-form")) connectFilters();
+  const panel = main.querySelector(".ranking-panel");
+  const refreshRankings = panel ? connectRankings(panel, groups) : null;
+  const discussion = main.querySelector(".discussion");
+  if (discussion) void connectDiscussion(discussion, work, refreshRankings);
   if (focusMain) {
     main.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }
+  if (path) moveChapterTitle(origin, main.querySelector("h1"));
 }
 
 document.querySelector(".skip-link").addEventListener("click", (event) => {

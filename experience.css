@@ -18,7 +18,14 @@
 .archive-home { position: relative; background: #181512; }
 .desk {
   --paper-tone: #dac8a0; --ink-tone: #3d3021;
-  --opening-duration: 1550ms;
+  --book-pivot-x: 82.9%;
+  --book-pivot-y: 69.8%;
+  --lift-duration: .64s;
+  --travel-duration: .92s;
+  --handoff-start: calc(var(--lift-duration) + var(--travel-duration));
+  --handoff-duration: .18s;
+  --cover-delay: calc(var(--handoff-start) + var(--handoff-duration) + .06s);
+  --opening-duration: 2650ms;
   position: relative; isolation: isolate; display: grid; place-items: center;
   min-height: 100vh; min-height: 100svh; padding: 4rem 0;
   overflow: clip; perspective: 1100px; color: var(--ink-tone);
@@ -31,7 +38,7 @@
   transform: translate(clamp(calc(100vw - 100%), calc(50vw - 76.6%), 0px), -50%);
   background: url("assets/reading-room.png") center / 100% 100%;
 }
-.table-reveal, .photo-book { position: absolute; inset: 0; }
+.table-reveal, .photo-book-travel, .photo-book { position: absolute; inset: 0; }
 .table-reveal {
   background: url("assets/reading-room-table.webp") center / 100% 100%;
   mask-image: radial-gradient(ellipse 34% 27% at 75% 59%, #000 62%, transparent 98%);
@@ -39,12 +46,12 @@
 }
 .is-open .table-reveal { opacity: 1; }
 .photo-book {
-  background: inherit;
-  transform-origin: 76.5% 59.8%;
+  background: url("assets/reading-room.png") center / 100% 100%;
   /* Outline of the book on the original photograph, normalized to the 3:2 image. */
   clip-path: polygon(59.9% 52.2%, 60.6% 49.8%, 61.6% 48.8%, 77.3% 46.5%, 78% 46.7%, 92.8% 59.8%, 93% 60.8%, 92.2% 61.3%, 91.7% 65.6%, 92.8% 66.6%, 92.8% 67.3%, 73.8% 72.9%, 72.4% 72.6%, 70.9% 71.3%, 62.1% 58.7%, 60.4% 55.4%);
 }
-.is-open .photo-book { display: none; }
+.photo-book-travel, .photo-book { transform-origin: var(--book-pivot-x) var(--book-pivot-y); }
+.is-open .photo-book-travel { display: none; }
 .photo-cover-title {
   position: absolute; top: 55%; left: 76.5%; white-space: nowrap;
   transform: translate(-50%, -50%) rotate(-8deg) skewX(44deg) scaleY(.78);
@@ -119,30 +126,38 @@
   transform:rotateY(90deg); writing-mode:vertical-rl; text-align:center;
   color:#ceb184; font-size:10px; background:#463027; letter-spacing:.22em;
 }
-/* 合上的原图书抬起，与立体封皮衔接，再一次性翻开到导航。 */
-.playing .book-float { animation:none; }
+/* 远端先抬，移到中央上方，轻轻落稳，再翻开。 */
+.playing .book-float { animation: fade var(--handoff-duration) var(--handoff-start) both; }
 .playing .table-reveal { animation: fade .18s .05s both; }
-.playing .photo-book { animation: rise-from-photo .72s .05s both; }
-.playing .archive-book { animation: lift 1.36s both; }
-.playing .hardcover { animation: open-cover .56s .68s ease-in-out both; }
-.playing .left-paper { animation: fade .36s .74s both; }
-.playing .inscription h1 { animation: appear .23s 1.06s both; }
-.playing .archive-quote span { animation: appear .16s calc(1.14s + var(--letter) * .014s) both; }
-.playing .archive-tagline { animation: fade .15s 1.33s both; }
-.playing .archive-nav a { animation: appear .26s 1.19s both; }
-@keyframes rise-from-photo {
-  0% { transform:none; opacity:1; }
-  72% { opacity:1; }
-  100% { transform:translate(var(--rise-x),var(--rise-y)) rotate(-65deg) scale(var(--rise-scale)); opacity:0; }
+.playing .photo-book { animation: raise-head var(--lift-duration) cubic-bezier(.4,.05,.26,1) both; }
+.playing .photo-book-travel {
+  animation: move-to-front var(--travel-duration) var(--lift-duration) both,
+    fade-out var(--handoff-duration) var(--handoff-start) both;
 }
-@keyframes lift {
-  0%,30% { transform:translateX(-25%) rotateX(8deg); opacity:0; }
-  50% { transform:translateX(-25%) rotateX(5deg); opacity:1; }
-  100% { transform:translateX(0) rotateX(15deg); opacity:1; }
+.playing .archive-book { animation: spread-book .57s var(--cover-delay) ease-in-out both; }
+.playing .hardcover { animation: open-cover .57s var(--cover-delay) ease-in-out both; }
+.playing .left-paper { animation: fade .36s calc(var(--cover-delay) + .10s) both; }
+.playing .inscription h1 { animation: appear .23s calc(var(--cover-delay) + .47s) both; }
+.playing .archive-quote span { animation: appear .16s calc(var(--cover-delay) + .49s + var(--letter) * .014s) both; }
+.playing .archive-tagline { animation: fade .15s calc(var(--cover-delay) + .64s) both; }
+.playing .archive-nav a { animation: appear .26s calc(var(--cover-delay) + .52s) both; }
+@keyframes raise-head {
+  from { transform: none; }
+  to { transform: matrix(.97,.03,-.69,1.55,0,0); }
+}
+@keyframes move-to-front {
+  from { transform: none; animation-timing-function: cubic-bezier(.43,0,.23,1); }
+  62% { transform: translate(var(--travel-x),calc(var(--travel-y) - clamp(15px,3.2vh,38px))) rotate(7deg) scale(var(--travel-scale-x),var(--travel-scale-y)); animation-timing-function: cubic-bezier(.36,.08,.3,1); }
+  to { transform: translate(var(--travel-x),var(--travel-y)) rotate(7deg) scale(var(--travel-scale-x),var(--travel-scale-y)); }
+}
+@keyframes spread-book {
+  from { transform: translateX(-25%) rotateX(5deg); }
+  to { transform: translateX(0) rotateX(15deg); }
 }
 @keyframes open-cover { from { transform:translateZ(14px) rotateY(0); } to { transform:translateZ(14px) rotateY(-178deg); visibility:hidden; } }
 @keyframes appear { from { opacity:0; transform:translateY(.38em); } 72% { opacity:1; transform:translateY(-.07em); } to { transform:none; } }
 @keyframes fade { from { opacity:0; } to { opacity:1; } }
+@keyframes fade-out { from { opacity:1; } to { opacity:0; } }
 @keyframes breathe { 0%,100% {transform:translateY(0)} 50% {transform:translateY(-2px)} }
 @media(max-width:760px) {
   .book-float { width:92vw; }
@@ -159,4 +174,3 @@
   .archive-book { aspect-ratio:1.75; }
 }
 @media(prefers-reduced-motion:reduce) { .book-float { animation:none; } .archive-nav a { transition:none; } }
-.genre-card:not(.genre-classic):not(.genre-social) { background: #413931; }

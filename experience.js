@@ -1,4 +1,6 @@
 const siteMusic = document.querySelector("#site-music");
+const pageTurnSound = document.querySelector("#page-turn-sound");
+const chapterTurnSound = document.querySelector("#chapter-turn-sound");
 const musicToggles = document.querySelectorAll("[data-music-toggle]");
 const musicPreferenceKey = "mystery-guide-music";
 let musicEnabled = true;
@@ -11,6 +13,13 @@ try {
 
 siteMusic.volume = 0.38;
 siteMusic.autoplay = musicEnabled;
+pageTurnSound.volume = 0.78;
+chapterTurnSound.volume = 0.75;
+
+function playPaperSound(sound) {
+  sound.currentTime = 0;
+  sound.play().catch(() => {});
+}
 
 function updateMusicControls() {
   const playing = musicEnabled && !siteMusic.paused && !siteMusic.error;
@@ -57,11 +66,18 @@ window.addEventListener("pageshow", startMusic);
 
 document.addEventListener("click", (event) => {
   const trigger = event.target.closest("[data-open-book]");
-  if (trigger) openArchiveBook(trigger);
+  if (!trigger || !openArchiveBook(trigger)) return;
+  // 音轨前 1.8 秒静音。由点击一次启动，纸声与 CSS 封皮翻开对齐。
+  playPaperSound(pageTurnSound);
 });
+document.addEventListener("archive:turn-page", () => playPaperSound(chapterTurnSound));
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") finishOpening(document.querySelector(".desk.playing"));
+  const desk = document.querySelector(".desk.playing");
+  if (event.key !== "Escape" || !desk) return;
+  pageTurnSound.pause();
+  finishOpening(desk);
 });
+window.addEventListener("hashchange", () => pageTurnSound.pause());
 document.querySelector("[data-close-book]").addEventListener("click", () => {
   const desk = document.querySelector(".desk.is-open");
   if (desk) closeArchiveBook(desk);

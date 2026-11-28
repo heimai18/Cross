@@ -145,4 +145,98 @@ const works = [
     related: "the-long-night-book",
     source: { label: "爱奇艺剧集资料", url: "https://www.iqiyi.com/a_1b55h422v9x.html" },
   },
+  {
+    id: "village-of-eight-graves", title: "八墓村", type: "书籍",
+    creator: "横沟正史", genre: "unorthodox", tags: ["旧村庄","传说"],
+    description: "一名青年回到与自己身世有关的村庄，旧案和当地传说相继浮出水面。",
+    recommendation: "留意村民讲述同一件旧事时露出的差异。",
+    source: { label: "Pushkin Press", url: "https://pushkinpress.com/book/the-village-of-eight-graves/" },
+  },
+  {
+    id: "dogra-magra", title: "脑髓地狱", type: "书籍",
+    creator: "梦野久作", year: 1935, genre: "unorthodox", tags: ["不可靠叙述","心理迷局"],
+    description: "一个失去记忆的青年在陌生的医院醒来，逐渐接触到与自己身世相关的文字和记录。",
+    recommendation: "从叙述的可信程度入手，留意阅读过程中不断改变的视角。",
+    source: { label: "青空文库 作者与作品目录", url: "https://www.aozora.gr.jp/index_pages/person96.html" },
+  },
+  {
+    id: "tokyo-zodiac-murders", title: "占星术杀人魔法", type: "书籍",
+    creator: "岛田庄司", year: 1981, genre: "new-classic", tags: ["旧案","诡计"],
+    description: "一份与占星术有关的记录让侦探重新调查一桩悬而未决的旧案。",
+    recommendation: "把线索和推测分开记录，试着独立验证它们。",
+    source: { label: "图书馆书目", url: "https://ftp.hsfz.net.cn/userlib/bookinfo.asp?bookid=20108225" },
+  },
+  {
+    id: "decagon-house", title: "十角馆杀人预告", type: "书籍",
+    creator: "绫辻行人", year: 1987, genre: "new-classic", tags: ["孤岛","建筑"],
+    description: "推理小说社团来到岛上的十角形建筑，封闭的环境让每个人的行动都变得可疑。",
+    recommendation: "适合喜欢标记现场动线和人物关系的读者。",
+    source: { label: "讲谈社", url: "https://www.kodansha.co.jp/book/products/0000204571" },
+  },
+  {
+    id: "long-goodbye", title: "漫长的告别", type: "书籍",
+    creator: "雷蒙德·钱德勒", year: 1953, genre: "hardboiled", tags: ["私家侦探","友情"],
+    description: "私家侦探马洛帮了一个偶然结识的朋友，随后卷入了洛杉矶的一桩复杂案件。",
+    recommendation: "留意马洛在调查中的选择，以及城市环境怎样塑造这些选择。",
+    source: { label: "Penguin Random House", url: "https://www.penguinrandomhouse.com/books/26047/the-long-goodbye-by-raymond-chandler/9780394757681/" },
+  },
+  {
+    id: "maltese-falcon", title: "马耳他之鹰", type: "书籍",
+    creator: "达希尔·哈米特", year: 1930, genre: "hardboiled", tags: ["私家侦探","利益角力"],
+    description: "一位客户将私家侦探萨姆·斯佩德卷进追寻稀有雕像的争斗。",
+    recommendation: "看每个角色怎样用有限的消息试探其他人。",
+    source: { label: "图书馆馆藏检索", url: "https://search.worldcat.org/search?q=isbn%3A9787559439406" },
+  },
+  {
+    id: "hakai-saiban", title: "破戒裁判", type: "书籍",
+    creator: "高木彬光", genre: "courtroom", tags: ["证词","法庭"],
+    description: "案件随着控辩双方的质询逐步展开，供词及其背景成为判断的关键。",
+    recommendation: "适合喜欢从提问顺序里观察证据如何被解释的读者。",
+    source: { label: "日本国立国会图书馆检索", url: "https://ndlsearch.ndl.go.jp/search?keyword=%E7%A0%B4%E6%88%92%E8%A3%81%E5%88%A4" },
+  },
+  {
+    id: "12-angry-men", title: "十二怒汉", type: "电影",
+    creator: "西德尼·吕美特", year: 1957, genre: "courtroom", tags: ["陪审团","证据"],
+    description: "十二名陪审员在一间会议室里讨论一起案件，一位陪审员提出了不同意见。",
+    recommendation: "留意每个人何时开始重新考虑自己对证据的看法。",
+    source: { label: "影片海报档案", url: "https://commons.wikimedia.org/wiki/File:12_Angry_Men_(1957_film_poster).jpg" },
+  },
+  {
+    id: "gone-girl", title: "消失的爱人", type: "电影",
+    creator: "大卫·芬奇", year: 2014, genre: "suspense", tags: ["失踪","叙事视角"],
+    description: "妻子突然失踪，丈夫在警方调查和媒体追问中成为关注的中心。",
+    recommendation: "跟着不同叙述渠道的信息变化，观察你对人物的第一印象。",
+    source: { label: "二十世纪影业", url: "https://www.20thcenturystudios.com/movies/gone-girl" },
+  },
+  {
+    id: "silence-of-the-lambs", title: "沉默的羔羊", type: "电影",
+    creator: "乔纳森·戴米", year: 1991, genre: "suspense", tags: ["追查","心理悬疑"],
+    description: "一名年轻调查员为追查连环案件，向一位被关押的前精神科医生寻求线索。",
+    recommendation: "可以观察对话如何改变人物之间的主导权。",
+    source: { label: "Criterion", url: "https://www.criterion.com/films/528-the-silence-of-the-lambs" },
+  },
 ];
+
+// 本地封面使用作品 ID 命名，出处链接在每部作品的详情页。
+const artworkSources = {
+  "and-then-there-were-none": "https://www.agathachristie.com/stories/and-then-there-were-none",
+  "orient-express": "https://www.agathachristie.com/stories/murder-on-the-orient-express",
+  "witness-for-the-prosecution": "https://www.impawards.com/1957/witness_for_the_prosecution.html",
+  "bad-kids-book": "https://item.xhsd.com/items/110000100120645",
+  "the-bad-kids": "https://www.iq.com/album/the-bad-kids-2020-19rrhl1l3l?lang=zh_cn",
+  "the-long-night": "https://www.iq.com/album/the-long-night-2020-2424m7d7tdh?lang=zh_cn",
+  "the-long-night-book": "https://detail.youzan.com/show/goods?alias=2xmmulofweo7s",
+  "village-of-eight-graves": "https://pushkinpress.com/book/the-village-of-eight-graves/",
+  "dogra-magra": "https://www.hanmoto.com/bd/isbn/9784041366035",
+  "decagon-house": "https://www.kodansha.co.jp/book/products/0000204571",
+  "12-angry-men": "https://commons.wikimedia.org/wiki/File:12_Angry_Men_(1957_film_poster).jpg",
+  "gone-girl": "https://www.20thcenturystudios.com/movies/gone-girl",
+  "tokyo-zodiac-murders": "https://us.pushkinpress.com/book/the-tokyo-zodiac-murders-2/",
+  "long-goodbye": "https://www.penguinrandomhouse.com/books/26047/the-long-goodbye-by-raymond-chandler/9780394757681/",
+  "maltese-falcon": "https://images.penguinrandomhouse.com/cover/9780679722649",
+  "hakai-saiban": "https://ebookstore.sony.jp/title/10092692/",
+  "silence-of-the-lambs": "https://www.impawards.com/1991/silence_of_the_lambs_ver1.html",
+};
+for (const work of works) work.art = artworkSources[work.id];
+
+if (typeof module !== "undefined") module.exports = { genres, works };
