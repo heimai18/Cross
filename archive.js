@@ -1,3 +1,4 @@
+const archiveName = "CrossRoad";
 const shelves = {
   books: { type: "书籍", label: "推理小说", title: "悬疑推理小说推荐" },
   films: { type: "电影", label: "悬疑电影", title: "悬疑推理电影推荐" },
@@ -40,7 +41,7 @@ function archiveHome() {
     <section class="archive-intro" aria-labelledby="archive-title">
       <div class="archive-intro-art" aria-hidden="true"></div>
       <div class="archive-intro-copy">
-        <h1 id="archive-title">悬疑档案馆</h1>
+        <h1 id="archive-title">${archiveName}</h1>
         <p>按流派探索推理小说、电影和剧集。</p>
         <form class="archive-search" role="search" aria-label="档案检索">
           <label class="visually-hidden" for="archive-query">搜索作品、作者、导演或题材</label>

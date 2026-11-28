@@ -22,8 +22,10 @@
   padding: clamp(1.5rem, 4.6vw, 3.6rem);
 }
 .archive-intro h1 {
+  font-family: var(--sans);
+  font-weight: 690;
   font-size: clamp(2.65rem, 5vw, 4.6rem);
-  letter-spacing: .045em;
+  letter-spacing: -.045em;
 }
 .archive-intro p {
   margin-top: .6rem;

@@ -7,7 +7,12 @@ const directory = document.querySelector("#archive-directory");
 const directoryButton = document.querySelector(".directory-toggle");
 directory.innerHTML = archiveDirectory();
 const directoryLinks = directory.querySelectorAll("a");
+const brandSymbol = document.querySelector(".brand-symbol");
 
+brandSymbol.addEventListener("click", () => {
+  const turned = brandSymbol.getAttribute("aria-pressed") === "true";
+  brandSymbol.setAttribute("aria-pressed", String(!turned));
+});
 directoryButton.addEventListener("click", () => {
   const expanded = directoryButton.getAttribute("aria-expanded") === "true";
   directoryButton.setAttribute("aria-expanded", String(!expanded));
@@ -278,7 +283,7 @@ function render(focusMain = false) {
   entryObserver?.disconnect();
   main.innerHTML = path ? `<div class="catalog-layout">${page.html}
     ${groups.length ? rankingPanel(groups) : ""}</div>` : page.html;
-  document.title = page.title ? `${page.title} | 悬疑档案馆` : "悬疑档案馆";
+  document.title = page.title ? `${page.title} | ${archiveName}` : archiveName;
   for (const link of navigationLinks) {
     const active = link.dataset.section === (section === "shelf" ? "works" : section || "home");
     if (active) link.setAttribute("aria-current", id ? "location" : "page");
