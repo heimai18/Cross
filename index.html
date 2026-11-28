@@ -17,6 +17,18 @@
     <script src="ghost-cursor.js" defer></script>
   </head>
   <body>
+    <svg class="brand-filters" width="0" height="0" aria-hidden="true" focusable="false">
+      <defs>
+        <filter id="crossroad-violet" color-interpolation-filters="sRGB">
+          <feColorMatrix type="saturate" values="0"/>
+          <feComponentTransfer>
+            <feFuncR type="table" tableValues="0 .20 .45 .64 .81 .93"/>
+            <feFuncG type="table" tableValues="0 .13 .29 .47 .69 .89"/>
+            <feFuncB type="table" tableValues="0 .30 .64 .83 .94 1"/>
+          </feComponentTransfer>
+        </filter>
+      </defs>
+    </svg>
     <canvas id="ghost-background" width="1" height="1" aria-hidden="true"></canvas>
     <a class="skip-link" href="#main-content">跳到正文</a>
     <header class="masthead">

@@ -103,7 +103,7 @@ async function community(req, res, path) {
 const types = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8", ".png": "image/png", ".jpg": "image/jpeg",
-  ".webp": "image/webp",
+  ".webp": "image/webp", ".woff2": "font/woff2",
 };
 const pages = new Set(["/index.html", "/styles.css", "/home.css", "/reading.css",
   "/catalog.js", "/archive.js", "/app.js", "/community.js", "/ghost-cursor.js"]);
