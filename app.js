@@ -5,6 +5,30 @@ const workIndex = new Map(works.map((work) => [work.id, work]));
 const filters = { query: "", type: "", genre: "" };
 let headingOrigin;
 
+const reduceReadingMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const entryObserver = typeof IntersectionObserver === "function" ? new IntersectionObserver((entries, observer) => {
+  for (const entry of entries) {
+    if (!entry.isIntersecting) continue;
+    const item = entry.target;
+    observer.unobserve(item);
+    if (reduceReadingMotion.matches || !item.animate) continue;
+    item.animate([
+      { opacity: .48, transform: "translateY(8px)" },
+      { opacity: 1, transform: "translateY(0)" },
+    ], { duration: 260, easing: "cubic-bezier(.22,.8,.24,1)" });
+  }
+}, { threshold: .16 }) : null;
+
+// 在书页上移动柔光。委托到正文，筛选或切换章节后新链接也能使用。
+main.addEventListener("pointermove", (event) => {
+  if (event.pointerType === "touch" || reduceReadingMotion.matches) return;
+  const target = event.target.closest("[data-reading-light]");
+  if (!target) return;
+  const rect = target.getBoundingClientRect();
+  target.style.setProperty("--light-x", `${event.clientX - rect.left}px`);
+  target.style.setProperty("--light-y", `${event.clientY - rect.top}px`);
+}, { passive: true });
+
 function tags(items) {
   return '<ul class="tags" aria-label="题材标签">' +
     items.map((item) => `<li>${item}</li>`).join("") + '</ul>';
@@ -26,7 +50,7 @@ function workCard(work) {
   const genre = genreIndex.get(work.genre);
   return `
     <li>
-      <a class="work-card" href="#/works/${work.id}">
+      <a class="work-card" href="#/works/${work.id}" data-reading-light>
         ${artwork(work)}
         <div class="work-card-copy">
           <p class="work-meta">${workMeta(work)}</p>
@@ -136,6 +160,8 @@ function connectFilters() {
       [work.title, work.originalTitle, work.creator].some((value) => value?.toLowerCase().includes(query))
     );
     count.textContent = `找到 ${matching.length} 部作品`;
+    // 输入时立即刷新结果，避免每次按键都让列表重播入场动画。
+    entryObserver?.disconnect();
     results.innerHTML = matching.length
       ? workList(matching)
       : '<p class="empty-state">可以换个关键词，或清除筛选后再试。</p>';
@@ -258,6 +284,7 @@ function render(focusMain = false) {
   }
 
   document.body.classList.toggle("archive-home", !path);
+  entryObserver?.disconnect();
   main.innerHTML = path ? `<div class="reading-frame shell"><div class="reading-leaf">${page.html}</div>
     ${groups.length ? rankingPanel(groups) : ""}</div>` : page.html;
   document.title = page.title ? `${page.title} | 悬疑档案馆` : "悬疑档案馆";
@@ -271,6 +298,9 @@ function render(focusMain = false) {
   const refreshRankings = panel ? connectRankings(panel, groups) : null;
   const discussion = main.querySelector(".discussion");
   if (discussion) void connectDiscussion(discussion, work, refreshRankings);
+  if (entryObserver && !reduceReadingMotion.matches) {
+    for (const item of main.querySelectorAll(".work-grid > li, .genre-grid > li")) entryObserver.observe(item);
+  }
   if (focusMain) {
     main.focus({ preventScroll: true });
     window.scrollTo(0, 0);

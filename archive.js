@@ -33,7 +33,7 @@ function archiveHome() {
         <p class="archive-tagline">${archiveText.tagline}</p>
       </div></section>
       <section class="paper right-paper"><nav aria-label="档案馆导航" class="archive-nav">
-        ${archiveNavigation.map(([label, href]) => `<a href="${href}">${label}</a>`).join("")}
+        ${archiveNavigation.map(([label, href]) => `<a href="${href}" data-reading-light>${label}</a>`).join("")}
       </nav></section>
       <div class="hardcover" aria-hidden="true"><span class="cover-name">${archiveText.title}</span>
         <span class="spine-name">${archiveText.title}</span></div>
