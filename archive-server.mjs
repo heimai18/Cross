@@ -106,7 +106,7 @@ const types = {
   ".webp": "image/webp",
 };
 const pages = new Set(["/index.html", "/styles.css", "/home.css", "/reading.css",
-  "/catalog.js", "/archive.js", "/app.js", "/community.js"]);
+  "/catalog.js", "/archive.js", "/app.js", "/community.js", "/ghost-cursor.js"]);
 
 async function serve(req, res, path) {
   if (path === "/") path = "/index.html";

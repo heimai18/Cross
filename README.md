@@ -6,7 +6,7 @@
 
 在 Windows 中双击 `打开网站.cmd`。也可在项目目录用 Node.js 22.13 或更新版本运行 `node archive-server.mjs`，再打开 [本机档案馆](http://127.0.0.1:4196/)。直接双击 `index.html` 可以浏览首页和作品资料。
 
-首页打开后即可搜索作品、作者、导演或题材，也可以通过目录和分类卡片浏览。桌面左侧目录在站内切换和页面滚动时保留，手机上可通过顶部「档案目录」展开。`archive.js` 中的 `featuredIds` 决定首页精选的作品和顺序。
+首页打开后即可搜索作品、作者、导演或题材，也可以通过目录和分类卡片浏览。滚动时顶部导航和目录保持固定。桌面目录位于左侧，手机上从顶部「档案目录」展开。`archive.js` 中的 `featuredIds` 决定首页精选的作品和顺序。
 
 ## 排行榜和读者讨论
 
@@ -19,6 +19,7 @@
 - `styles.css` 负责全站配色、目录和响应式布局。
 - `archive.js` 和 `home.css` 负责首页内容和样式。
 - `reading.css` 负责流派、作品列表、详情和榜单样式，`community.js` 和 `archive-server.mjs` 负责排行榜、评分和评论。
+- `ghost-cursor.js` 是 [React Bits Ghost Cursor](https://www.reactbits.dev/animations/ghost-cursor) 的站内适配。鼠标移动时开始绘制烟雾，停止操作后淡出。在仅触屏、开启减少动态效果或无法运行 WebGL 2 的环境中使用静态背景。
 
 ### 序章素材
 
