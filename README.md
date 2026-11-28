@@ -4,9 +4,9 @@
 
 ## 打开原型
 
-在 Windows 中双击 `打开网站.cmd`。也可在项目目录用 Node.js 22.13 或更新版本运行 `node archive-server.mjs`，再打开 [本机档案馆](http://127.0.0.1:4196/)。直接双击 `index.html` 可以预览页面和开书动画。
+在 Windows 中双击 `打开网站.cmd`。也可在项目目录用 Node.js 22.13 或更新版本运行 `node archive-server.mjs`，再打开 [本机档案馆](http://127.0.0.1:4196/)。直接双击 `index.html` 可以浏览首页和作品资料。
 
-首页沿用原来的台灯桌面图。点书后，书先立起，移到中央落稳，再伴随一串轻快的纸页声打开。点击目录链接时，会响起一页纸的声音，链接标题会移到新内页的标题位置。右下角的「合上书」可回到封面。修改 `archive.js` 开头的 `archiveText` 和 `archiveNavigation` 可替换封面标题、台词和入口。网页打开时会尝试自动播放配乐。浏览器如果拦截有声自动播放，点击书封或选择「播放配乐」即可启动。
+首页打开后即可搜索作品、作者、导演或题材，也可以通过左侧目录和分类卡片浏览。手机上可用搜索框和分类卡片进入对应栏目。`archive.js` 中的 `featuredIds` 决定首页精选的作品和顺序。
 
 ## 排行榜和读者讨论
 
@@ -17,12 +17,12 @@
 - `catalog.js` 存放流派介绍、作品资料和来源。
 - `app.js` 负责页面导航、渲染和作品筛选。
 - `styles.css` 负责排版、颜色和手机适配。
-- `experience.js` 和 `experience.css` 负责翻页序章和全站音频控制。
+- `archive.js` 和 `home.css` 负责首页内容和样式。
 - `reading.css` 负责书页内页，`community.js` 和 `archive-server.mjs` 负责排行榜、评分和评论。
 
 ### 序章素材
 
-以下影片素材来自先前的翻页版本。
+以下素材来自先前的翻页版本，留作历史素材。
 
 - 《卡里加里博士的小屋》（1920），罗伯特·维内。采用维基共享资源标注为公有领域的素材，截取约 4 秒无声画面。 [来源](https://commons.wikimedia.org/wiki/File:The_Cabinet_of_Dr._Caligari_(1920).webm)
 - 《芳托马斯：死人杀人》（1913），路易·菲雅德。采用维基共享资源收录的公有领域原片片段，截取约 4 秒无声画面。 [来源](https://commons.wikimedia.org/wiki/File:Fant%C3%B4mas_-_Le_Mort_qui_tue.gif)
@@ -58,7 +58,11 @@ git config --local user.name "你的名字"
 git config --local user.email "你的邮箱"
 ```
 
-## 封面图
+## 图片
+
+`assets/archive-corridor.jpg` 是由内置 ImageGen 生成的首页插图，画面为暗色装饰艺术走廊与一扇透出淡紫色光的门。
+
+> Create a wide cinematic 3:2 editorial illustration for the right side of an elegant Chinese mystery fiction archive website's masthead. Render a solitary ajar door at the end of a shadowy Art Deco corridor, pale lavender light from the opening reflected along the polished stone floor, rows of barely visible vertical fluted walls, a hint of atmospheric mist. Quiet, alluring, mature noir, photographed on fine-grain black-and-white film with a very restrained violet tint. Strong one-point perspective and refined geometry. The door's bright narrow silhouette should sit at 65% horizontally and around mid-height. Deep near-black charcoal at the left edge and around all four corners, with the lower edge falling into pure shadow so it blends with a dark website. Preserve distinct shadow detail around the door and keep nearby structure visibly readable, but avoid blown-out large areas. No people, desk, book, weapons, text, graphics, icons, signs, borders, logos or watermark. Render only the scene, not the website.
 
 `assets/reading-room.png` 使用内置 ImageGen 生成。生成提示词如下。
 

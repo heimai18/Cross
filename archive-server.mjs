@@ -103,10 +103,10 @@ async function community(req, res, path) {
 const types = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8", ".png": "image/png", ".jpg": "image/jpeg",
-  ".webp": "image/webp", ".wav": "audio/wav", ".mp3": "audio/mpeg",
+  ".webp": "image/webp",
 };
-const pages = new Set(["/index.html", "/styles.css", "/experience.css", "/reading.css",
-  "/catalog.js", "/archive.js", "/app.js", "/experience.js", "/community.js"]);
+const pages = new Set(["/index.html", "/styles.css", "/home.css", "/reading.css",
+  "/catalog.js", "/archive.js", "/app.js", "/community.js"]);
 
 async function serve(req, res, path) {
   if (path === "/") path = "/index.html";
@@ -120,30 +120,9 @@ async function serve(req, res, path) {
   if (!info?.isFile()) throw problem(404, "找不到文件。");
   if (path === "/index.html") visitorId(req, res);
   const headers = { "Content-Type": type, "Content-Length": info.size, "Cache-Control": "no-cache" };
-  let start = 0;
-  let end = info.size - 1;
-  const audio = type.startsWith("audio/");
-  if (audio) headers["Accept-Ranges"] = "bytes";
-  if (audio && req.headers.range) {
-    const range = req.headers.range.match(/^bytes=(\d*)-(\d*)$/);
-    if (range?.[1]) {
-      start = Number(range[1]);
-      if (range[2]) end = Math.min(end, Number(range[2]));
-    } else if (range?.[2]) {
-      start = Math.max(0, info.size - Number(range[2]));
-    } else {
-      start = info.size;
-    }
-    if (start > end) {
-      res.writeHead(416, { "Content-Range": `bytes */${info.size}` });
-      return res.end();
-    }
-    headers["Content-Range"] = `bytes ${start}-${end}/${info.size}`;
-    headers["Content-Length"] = end - start + 1;
-  }
-  res.writeHead(headers["Content-Range"] ? 206 : 200, headers);
+  res.writeHead(200, headers);
   if (req.method === "HEAD") return res.end();
-  createReadStream(file, audio ? { start, end } : undefined).on("error", () => res.destroy()).pipe(res);
+  createReadStream(file).on("error", () => res.destroy()).pipe(res);
 }
 
 const server = createServer(async (req, res) => {

@@ -38,9 +38,10 @@ function workMeta(work) {
   return [work.type, work.creator, work.year].filter(Boolean).join(" · ");
 }
 
-function artwork(work) {
+function artwork(work, decorative = false) {
+  const label = decorative ? "" : work.title + (work.type === "书籍" ? "封面" : "海报");
   return `<span class="work-art" data-art-type="${work.type}" data-art-genre="${work.genre}">
-    ${work.art ? `<img loading="lazy" src="assets/covers/${work.id}.webp" alt="${work.title}${work.type === "书籍" ? "封面" : "海报"}" width="320" height="460">`
+    ${work.art ? `<img loading="lazy" src="assets/covers/${work.id}.webp" alt="${label}" width="320" height="460">`
       : `<span class="original-jacket" role="img" aria-label="${work.title}的档案馆配图">
         <strong>${work.title}</strong><small>${work.creator}</small></span>`}
   </span>`;
@@ -115,9 +116,9 @@ function worksPage(title = "作品库", shelfType = "") {
     <section class="chapter">
       <h1>${title}</h1>
       <p class="page-intro">按流派和媒介浏览书籍、电影与剧集。</p>
-      <form class="filter-form" role="search">
+      <form class="filter-form" role="search" aria-label="筛选作品">
         <label class="search-field">关键词
-          <input name="query" type="search" placeholder="搜作品名、作者或导演">
+          <input name="query" type="search" placeholder="搜作品、作者、导演或题材" maxlength="120">
         </label>
         ${shelfType ? "" : `<label>媒介
           <select name="type">
@@ -140,7 +141,7 @@ function worksPage(title = "作品库", shelfType = "") {
     </section>`;
 }
 
-function connectFilters() {
+function connectFilters(path) {
   const form = main.querySelector("form");
   const count = main.querySelector("#result-count");
   const results = main.querySelector("#work-results");
@@ -149,7 +150,7 @@ function connectFilters() {
     form.elements.namedItem(field).value = filters[field];
   }
 
-  function update() {
+  function update(writeAddress = true) {
     for (const field of fields) {
       filters[field] = form.elements.namedItem(field).value;
     }
@@ -157,7 +158,8 @@ function connectFilters() {
     const matching = works.filter((work) =>
       (!filters.type || work.type === filters.type) &&
       (!filters.genre || work.genre === filters.genre) &&
-      [work.title, work.originalTitle, work.creator].some((value) => value?.toLowerCase().includes(query))
+      [work.title, work.originalTitle, work.creator, genreIndex.get(work.genre).name, ...work.tags]
+        .some((value) => value?.toLowerCase().includes(query))
     );
     count.textContent = `找到 ${matching.length} 部作品`;
     // 输入时立即刷新结果，避免每次按键都让列表重播入场动画。
@@ -165,15 +167,22 @@ function connectFilters() {
     results.innerHTML = matching.length
       ? workList(matching)
       : '<p class="empty-state">可以换个关键词，或清除筛选后再试。</p>';
+    if (writeAddress) {
+      const params = new URLSearchParams();
+      for (const field of fields) {
+        if (filters[field]) params.set(field === "query" ? "q" : field, filters[field]);
+      }
+      history.replaceState(null, "", "#/" + path + (params.size ? "?" + params : ""));
+    }
   }
 
   form.addEventListener("submit", (event) => event.preventDefault());
-  form.addEventListener("input", update);
+  form.addEventListener("input", () => update());
   form.querySelector(".clear-button").addEventListener("click", () => {
     form.reset();
     update();
   });
-  update();
+  update(false);
 }
 
 function workPage(work) {
@@ -211,18 +220,18 @@ function workPage(work) {
     </article>`;
 }
 
-// 记录点击文字的位置。路由更新后，同一段文字随纸页移动到新章节标题。
+// 内页保留标题过渡，首页入口直接进入目标页面。
 document.addEventListener("click", (event) => {
   if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  if (document.body.classList.contains("archive-home") || reduceReadingMotion.matches) return;
   const link = event.target.closest('a[href^="#/"]');
-  if (!link || link.hash === (location.hash || "#/")) return;
+  if (!link || link.hash === "#/" || link.hash === location.hash) return;
   const label = link.querySelector("h3") || link;
   const text = label.textContent.trim();
   const range = document.createRange();
   range.selectNodeContents(label);
   const rect = range.getBoundingClientRect();
   headingOrigin = { hash: link.hash, left: rect.left, top: rect.top, text, fontSize: parseFloat(getComputedStyle(label).fontSize) };
-  document.dispatchEvent(new Event("archive:turn-page"));
 });
 
 function moveChapterTitle(origin, target) {
@@ -250,7 +259,8 @@ function moveChapterTitle(origin, target) {
 function render(focusMain = false) {
   const origin = headingOrigin?.hash === location.hash ? headingOrigin : null;
   headingOrigin = null;
-  const path = location.hash.startsWith("#/") ? location.hash.slice(2) : "";
+  const route = location.hash.startsWith("#/") ? location.hash.slice(2) : "";
+  const [path, query = ""] = route.split("?", 2);
   const [section, id, extra] = path.split("/");
   const genre = genreIndex.get(id);
   const work = workIndex.get(id);
@@ -267,15 +277,14 @@ function render(focusMain = false) {
       page = { title: genre.name, html: genrePage(genre) };
       groups = [{ name: genre.name, items: works.filter((entry) => entry.genre === id) }];
     }
-  } else if (section === "shelf" && Object.hasOwn(shelfTypes, id) && !extra) {
-    Object.assign(filters, { type: shelfTypes[id], query: "", genre: "" });
-    const title = archiveNavigation.find(([, href]) => href === "#/shelf/" + id)[0];
-    page = { title, html: worksPage(title, shelfTypes[id]) };
-    groups = [{ name: shelfTypes[id], items: works.filter((entry) => entry.type === shelfTypes[id]) }];
+  } else if (section === "shelf" && Object.hasOwn(shelves, id) && !extra) {
+    const shelf = shelves[id];
+    page = { title: shelf.title, html: worksPage(shelf.title, shelf.type) };
+    groups = [{ name: shelf.type, items: works.filter((entry) => entry.type === shelf.type) }];
   } else if (section === "works" && !extra) {
     if (!id) {
       page = { title: "作品库", html: worksPage() };
-      groups = Object.values(shelfTypes).map((type) => ({ name: type, items: works.filter((entry) => entry.type === type) }));
+      groups = Object.values(shelves).map(({ type }) => ({ name: type, items: works.filter((entry) => entry.type === type) }));
     }
     if (work) {
       page = { title: work.title, html: workPage(work) };
@@ -289,11 +298,20 @@ function render(focusMain = false) {
     ${groups.length ? rankingPanel(groups) : ""}</div>` : page.html;
   document.title = page.title ? `${page.title} | 悬疑档案馆` : "悬疑档案馆";
   for (const link of navigationLinks) {
-    const active = link.dataset.section === (section || "home");
+    const active = link.dataset.section === (section === "shelf" ? "works" : section || "home");
     if (active) link.setAttribute("aria-current", id ? "location" : "page");
     else link.removeAttribute("aria-current");
   }
-  if (main.querySelector(".filter-form")) connectFilters();
+  if (main.querySelector(".filter-form")) {
+    const params = new URLSearchParams(query);
+    const type = params.get("type");
+    const genre = params.get("genre");
+    filters.query = (params.get("q") || "").slice(0, 120);
+    filters.type = section === "shelf" ? shelves[id].type
+      : Object.values(shelves).some((shelf) => shelf.type === type) ? type : "";
+    filters.genre = genreIndex.has(genre) ? genre : "";
+    connectFilters(path);
+  }
   const panel = main.querySelector(".ranking-panel");
   const refreshRankings = panel ? connectRankings(panel, groups) : null;
   const discussion = main.querySelector(".discussion");
@@ -307,6 +325,13 @@ function render(focusMain = false) {
   }
   if (path) moveChapterTitle(origin, main.querySelector("h1"));
 }
+
+main.addEventListener("submit", (event) => {
+  if (!event.target.matches(".archive-search")) return;
+  event.preventDefault();
+  const query = event.target.elements.query.value.trim();
+  location.hash = "#/works" + (query ? "?" + new URLSearchParams({ q: query }) : "");
+});
 
 document.querySelector(".skip-link").addEventListener("click", (event) => {
   event.preventDefault();

@@ -4,27 +4,25 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="从本格解谜到社会派悬疑，按阅读和观影口味找作品。">
-    <meta name="theme-color" content="#211a19">
+    <meta name="theme-color" content="#111116">
     <title>悬疑档案馆</title>
-    <link rel="preload" as="image" href="assets/reading-room.png">
     <link rel="stylesheet" href="styles.css">
-    <link rel="stylesheet" href="experience.css">
     <link rel="stylesheet" href="reading.css">
+    <link rel="stylesheet" href="home.css">
     <script src="catalog.js" defer></script>
     <script src="archive.js" defer></script>
     <script src="community.js" defer></script>
     <script src="app.js" defer></script>
-    <script src="experience.js" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#main-content">跳到正文</a>
     <header class="masthead">
       <div class="shell masthead-inner">
-        <a class="brand" data-section="home" href="#/">悬疑<span>档案馆</span></a>
+        <a class="brand" href="#/"><span class="brand-mark" aria-hidden="true"></span>悬疑档案馆</a>
         <nav aria-label="主导航">
-          <a data-section="genres" href="#/genres">流派指南</a>
+          <a data-section="home" href="#/">首页</a>
           <a data-section="works" href="#/works">作品库</a>
-          <button class="music-toggle" type="button" data-music-toggle aria-pressed="false">播放配乐</button>
+          <a data-section="genres" href="#/genres">流派指南</a>
         </nav>
       </div>
     </header>
@@ -33,12 +31,9 @@
     </main>
     <footer class="site-footer">
       <div class="shell footer-inner">
-        <a class="brand" href="#/">悬疑<span>档案馆</span></a>
-        <button class="close-book" type="button" data-close-book>合上书</button>
+        <a class="brand" href="#/">悬疑档案馆</a>
+        <p>推理小说、电影与剧集</p>
       </div>
     </footer>
-    <audio id="site-music" src="assets/prologue-theme.mp3" preload="auto" loop></audio>
-    <audio id="page-turn-sound" src="assets/page-turn.wav" preload="auto"></audio>
-    <audio id="chapter-turn-sound" src="assets/chapter-turn.wav" preload="auto"></audio>
   </body>
 </html>
