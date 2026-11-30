@@ -3,8 +3,16 @@ const readingPane = main.parentElement;
 const navigationLinks = document.querySelectorAll("[data-section]");
 const genreIndex = new Map(genres.map((genre) => [genre.id, genre]));
 const workIndex = new Map(works.map((work) => [work.id, work]));
-const filters = { query: "", type: "", genre: "", tag: "" };
 const workTopics = [...new Set(works.flatMap((work) => work.tags))].sort((a, b) => a.localeCompare(b, "zh-CN"));
+const workCountries = new Map([...new Set(works.map(({ country }) => country).filter(Boolean))]
+  .map((code) => [code, regionNames.of(code)]).sort((a, b) => a[1].localeCompare(b[1], "zh-CN")));
+const catalogFields = { query: "q", type: "type", country: "country", genre: "genre", tag: "tag" };
+const catalogMedia = { "": "全部", "书籍": "小说", "电影": "电影", "剧集": "剧集" };
+const narrowCatalog = matchMedia("(max-width: 52rem)");
+narrowCatalog.addEventListener("change", ({ matches }) => {
+  const advanced = main.querySelector(".catalog-advanced");
+  if (advanced) advanced.open = !matches;
+});
 const directory = document.querySelector("#archive-directory");
 const directoryButton = document.querySelector(".directory-toggle");
 directory.innerHTML = archiveDirectory();
@@ -133,8 +141,10 @@ function tags(items) {
     items.map((item) => `<li>${item}</li>`).join("") + '</ul>';
 }
 
-function workMeta(work) {
-  return [work.type, work.creator, work.year].filter(Boolean).join(" · ");
+function workMeta(work, includeCatalogDetails = false) {
+  const parts = [work.type, work.creator, work.year];
+  if (includeCatalogDetails) parts.push(workCountries.get(work.country), work.season);
+  return parts.filter(Boolean).join(" · ");
 }
 
 function workTags(work, limit = work.tags.length) {
@@ -156,7 +166,10 @@ function genreOptions() {
 }
 
 function workMatchesQuery(work, query) {
-  return [work.title, work.originalTitle, work.creator, genreIndex.get(work.genre).name, ...work.tags]
+  const isbn = query.replace(/[\s-]/g, "");
+  if (isbn && work.isbn?.replace(/-/g, "").toLowerCase().includes(isbn)) return true;
+  return [work.title, work.originalTitle, work.creator, work.credit, work.series, work.publisher,
+    ...(work.cast ?? []), genreIndex.get(work.genre).name, ...work.tags]
     .some((value) => value?.toLowerCase().includes(query));
 }
 
@@ -169,21 +182,24 @@ function artwork(work, decorative = false) {
   </span>`;
 }
 
-function workCard(work) {
+function workCard(work, catalogHref) {
+  const href = workDetailHref(work.id, catalogHref);
+  const alternateTitle = work.originalTitle && work.originalTitle !== work.title ? work.originalTitle : "";
+  const preview = catalogHref ? alternateTitle : work.description;
   return `
     <li class="work-card" data-reading-light>
         ${artwork(work, true)}
         <div class="work-card-copy">
-          <p class="work-meta">${workMeta(work)}</p>
-          <h3><a class="card-link" href="#/works/${work.id}">${work.title}</a></h3>
-          <p class="work-preview">${work.description}</p>
+          <p class="work-meta">${workMeta(work, Boolean(catalogHref))}</p>
+          <h3><a class="card-link" href="${href}">${work.title}</a></h3>
+          ${preview ? `<p class="${catalogHref ? "work-meta catalog-original" : "work-preview"}">${preview}</p>` : ""}
           ${workTags(work, 2)}
         </div>
     </li>`;
 }
 
-function workList(items) {
-  return `<ul class="work-grid">${items.map(workCard).join("")}</ul>`;
+function workList(items, catalogHref) {
+  return `<ul class="work-grid">${items.map((work) => workCard(work, catalogHref)).join("")}</ul>`;
 }
 
 function genreList() {
@@ -242,36 +258,81 @@ function genrePage(genre) {
 
 function worksPage(title = worksLabel, shelfType = "") {
   return `
-    <section class="chapter">
+    <section class="chapter catalog-page">
       <h1>${title}</h1>
-      <p class="page-intro">按流派和媒介浏览书籍、电影与剧集。</p>
       <form class="filter-form catalog-filters" role="search" aria-label="筛选作品">
         <label class="search-field">关键词
-          <input name="query" type="search" placeholder="搜作品、作者、导演或题材" maxlength="120">
+          <input name="query" type="search" placeholder="搜作品名、创作者、主演或系列" maxlength="120">
         </label>
-        ${shelfType ? "" : `<label>媒介
-          <select name="type">${mediaOptions()}</select>
-        </label>`}
-        <label>流派
-          <select name="genre">${genreOptions()}</select>
-        </label>
-        <label>题材
-          <select name="tag"><option value="">全部题材</option>
-            ${workTopics.map((tag) => `<option>${tag}</option>`).join("")}
-          </select>
-        </label>
-        <button class="button clear-button" type="button">清除筛选</button>
+        ${shelfType ? "" : `<fieldset class="catalog-media"><legend class="visually-hidden">媒介</legend>
+          ${Object.entries(catalogMedia).map(([type, label]) => `<label><input class="visually-hidden" type="radio" name="type" value="${type}" ${type ? "" : "checked"}><span>${label}</span></label>`).join("")}
+        </fieldset>`}
+        <details class="catalog-advanced" ${narrowCatalog.matches ? "" : "open"}>
+          <summary>筛选</summary>
+          <div class="catalog-fields">
+            <label>国家或地区<select name="country"><option value="">全部国家或地区</option>
+              ${[...workCountries].map(([code, label]) => `<option value="${code}">${label}</option>`).join("")}
+            </select></label>
+            <label>流派<select name="genre">${genreOptions()}</select></label>
+            <label>题材<select name="tag"><option value="">全部题材</option>
+              ${workTopics.map((tag) => `<option>${tag}</option>`).join("")}
+            </select></label>
+          </div>
+        </details>
       </form>
-      <p id="result-count" class="result-count" role="status"></p>
+      <div class="catalog-result-bar">
+        <p id="result-count" class="result-count" role="status"></p>
+        <button class="button catalog-recent" type="button" aria-pressed="false">最新收录</button>
+      </div>
+      <div class="catalog-active" aria-label="已选条件" hidden></div>
       <div id="work-results"></div>
     </section>`;
 }
 
-function connectFilters(path) {
+function workCatalogHref(path, filters, recent) {
+  const params = new URLSearchParams();
+  for (const [field, key] of Object.entries(catalogFields)) {
+    if (filters[field] && (field !== "type" || path === "works")) params.set(key, filters[field]);
+  }
+  if (recent) params.set("sort", "recent");
+  return "#/" + path + (params.size ? "?" + params : "");
+}
+
+function workDetailHref(id, back, view) {
+  const params = new URLSearchParams();
+  if (back) params.set("from", back);
+  if (view) params.set("view", view);
+  return "#/works/" + id + (params.size ? "?" + params : "");
+}
+
+function workCatalogReturn(value) {
+  if (!value) return "";
+  const [hash, query] = value.split("?", 2);
+  if (hash !== "#/works" && !Object.keys(shelves).some((id) => hash === `#/shelf/${id}`)) return "";
+  const params = new URLSearchParams(query);
+  return hash + (params.size ? "?" + params : "");
+}
+
+function connectFilters(path, params, shelfType) {
+  const page = main.querySelector(".catalog-page");
   const form = main.querySelector(".catalog-filters");
   const count = main.querySelector("#result-count");
   const results = main.querySelector("#work-results");
-  const fields = Object.keys(filters).filter((field) => form.elements.namedItem(field));
+  const active = page.querySelector(".catalog-active");
+  const recentButton = page.querySelector(".catalog-recent");
+  const type = params.get("type");
+  const country = params.get("country");
+  const genre = params.get("genre");
+  const tag = params.get("tag");
+  const filters = {
+    query: (params.get("q") || "").slice(0, 120),
+    type: shelfType || (Object.hasOwn(catalogMedia, type) ? type : ""),
+    country: workCountries.has(country) ? country : "",
+    genre: genreIndex.has(genre) ? genre : "",
+    tag: workTopics.includes(tag) ? tag : "",
+  };
+  const fields = Object.keys(catalogFields).filter((field) => form.elements.namedItem(field));
+  let recent = params.get("sort") === "recent";
   for (const field of fields) {
     form.elements.namedItem(field).value = filters[field];
   }
@@ -283,40 +344,53 @@ function connectFilters(path) {
     const query = filters.query.trim().toLowerCase();
     const matching = works.filter((work) =>
       (!filters.type || work.type === filters.type) &&
+      (!filters.country || work.country === filters.country) &&
       (!filters.genre || work.genre === filters.genre) &&
       (!filters.tag || work.tags.includes(filters.tag)) && workMatchesQuery(work, query)
     );
+    if (recent) matching.sort((a, b) => (b.addedAt || "").localeCompare(a.addedAt || ""));
+    const returnTo = workCatalogHref(path, { ...filters, query: filters.query.trim() }, recent);
+    const labels = {
+      query: filters.query.trim(), type: filters.type ? catalogMedia[filters.type] : "",
+      country: workCountries.get(filters.country), genre: genreIndex.get(filters.genre)?.name, tag: filters.tag,
+    };
+    const selected = fields.filter((field) => labels[field]);
+    active.hidden = !selected.length;
+    active.innerHTML = selected.map((field) => `<button class="button catalog-chip" type="button" data-clear-work-filter="${field}"
+      aria-label="移除${escapeHtml(labels[field])}">${escapeHtml(labels[field])}<span aria-hidden="true">×</span></button>`).join("")
+      + (selected.length ? '<button class="button catalog-clear" type="button" data-clear-work-filter="all">清空筛选</button>' : "");
+    recentButton.hidden = selected.length > 0 && !recent;
+    recentButton.setAttribute("aria-pressed", String(recent));
     count.textContent = `找到 ${matching.length} 部作品`;
-    // 输入时立即刷新结果，避免每次按键都让列表重播入场动画。
     entryObserver?.disconnect();
     results.innerHTML = matching.length
-      ? workList(matching)
-      : '<p class="empty-state">可以换个关键词，或清除筛选后再试。</p>';
+      ? workList(matching, returnTo)
+      : '<div class="empty-state"><p>没有符合条件的作品。</p><button class="button catalog-clear" type="button" data-clear-work-filter="all">清空筛选</button></div>';
     updateArtworkDirectory(path, path, filters);
-    if (writeAddress) {
-      const params = new URLSearchParams();
-      for (const field of fields) {
-        if (filters[field]) params.set(field === "query" ? "q" : field, filters[field]);
-      }
-      history.replaceState(null, "", "#/" + path + (params.size ? "?" + params : ""));
-    }
+    siteQuery.value = filters.query;
+    if (writeAddress) history.replaceState(null, "", returnTo);
   }
 
   form.addEventListener("submit", (event) => event.preventDefault());
   form.addEventListener("input", () => update());
-  form.querySelector(".clear-button").addEventListener("click", () => {
-    form.reset();
+  recentButton.addEventListener("click", () => { recent = !recent; update(); });
+  page.addEventListener("click", (event) => {
+    const field = event.target.closest("[data-clear-work-filter]")?.dataset.clearWorkFilter;
+    if (!field) return;
+    if (field === "all") form.reset();
+    else form.elements.namedItem(field).value = "";
     update();
+    form.elements.query.focus();
   });
   update(false);
 }
 
-function workPage(work) {
+function workPage(work, back) {
   const genre = genreIndex.get(work.genre);
   const related = workIndex.get(work.related);
   return `
     <article class="chapter work-detail">
-      <a class="back-link" href="#/works">${worksLabel}</a>
+      <a class="back-link" href="${back || "#/works"}">${worksLabel}</a>
       <div class="work-heading">
         ${artwork(work)}
         <div class="work-heading-copy">
@@ -324,12 +398,18 @@ function workPage(work) {
           ${work.originalTitle ? `<p class="original-title">${work.originalTitle}</p>` : ""}
           <dl class="work-facts">
             <div><dt>媒介</dt><dd>${work.type}</dd></div>
-            <div><dt>${work.type === "书籍" ? "作者" : "导演"}</dt><dd>${work.creator}</dd></div>
+            <div><dt>${work.credit || (work.type === "书籍" ? "作者" : "导演")}</dt><dd>${work.creator}</dd></div>
             ${work.year ? `<div><dt>年份</dt><dd>${work.year}</dd></div>` : ""}
+            ${work.country ? `<div><dt>国家或地区</dt><dd>${workCountries.get(work.country)}</dd></div>` : ""}
+            ${work.series ? `<div><dt>系列</dt><dd>${work.series}</dd></div>` : ""}
+            ${work.season ? `<div><dt>收录范围</dt><dd>${work.season}</dd></div>` : ""}
+            ${work.cast?.length ? `<div><dt>主演</dt><dd>${work.cast.join("、")}</dd></div>` : ""}
+            ${work.publisher ? `<div><dt>出版社</dt><dd>${work.publisher}</dd></div>` : ""}
+            ${work.isbn ? `<div><dt>ISBN</dt><dd>${work.isbn}</dd></div>` : ""}
           </dl>
           <div class="work-overview">
             <div><strong>读者评分</strong><p data-work-score role="status">正在读取评分…</p></div>
-            <a class="button button-primary" data-discussion-link href="#/works/${work.id}?view=discussion">查看讨论</a>
+            <a class="button button-primary" data-discussion-link href="${workDetailHref(work.id, back, "discussion")}">查看讨论</a>
           </div>
           <div class="work-marks" data-work-marks="${work.id}"></div>
         </div>
@@ -385,7 +465,7 @@ function render(focusMain = false) {
       page = { title: worksLabel, html: worksPage() };
     }
     if (work) {
-      page = { title: work.title, html: workPage(work) };
+      page = { title: work.title, html: workPage(work, workCatalogReturn(params.get("from"))) };
       const shelfId = Object.keys(shelves).find((key) => shelves[key].type === work.type);
       directoryPath = shelfId ? "shelf/" + shelfId : "works";
     }
@@ -419,17 +499,7 @@ function render(focusMain = false) {
   updateArtworkDirectory(path, directoryPath);
   const activeCaseFilters = path === "cases" ? caseFilterState(params) : null;
   updateCaseDirectory(activeCaseFilters);
-  if (main.querySelector(".catalog-filters")) {
-    const type = params.get("type");
-    const genre = params.get("genre");
-    filters.query = (params.get("q") || "").slice(0, 120);
-    siteQuery.value = filters.query;
-    filters.type = section === "shelf" ? shelves[id].type
-      : Object.values(shelves).some((shelf) => shelf.type === type) ? type : "";
-    filters.genre = genreIndex.has(genre) ? genre : "";
-    filters.tag = workTopics.includes(params.get("tag")) ? params.get("tag") : "";
-    connectFilters(path);
-  }
+  if (main.querySelector(".catalog-filters")) connectFilters(path, params, section === "shelf" ? shelves[id].type : "");
   const discussion = main.querySelector(".discussion");
   if (discussion) {
     void connectDiscussion(discussion, caseEntry || work, Boolean(caseEntry));
