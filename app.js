@@ -8,6 +8,7 @@ const workCountries = new Map([...new Set(works.map(({ country }) => country).fi
   .map((code) => [code, regionNames.of(code)]).sort((a, b) => a[1].localeCompare(b[1], "zh-CN")));
 const catalogFields = { query: "q", type: "type", country: "country", genre: "genre", tag: "tag" };
 const catalogMedia = { "": "全部", "书籍": "小说", "电影": "电影", "剧集": "剧集" };
+const catalogPageSize = 12;
 const narrowCatalog = matchMedia("(max-width: 52rem)");
 narrowCatalog.addEventListener("change", ({ matches }) => {
   const advanced = main.querySelector(".catalog-advanced");
@@ -141,16 +142,14 @@ function tags(items) {
     items.map((item) => `<li>${item}</li>`).join("") + '</ul>';
 }
 
-function workMeta(work, includeCatalogDetails = false) {
-  const parts = [work.type, work.creator, work.year];
-  if (includeCatalogDetails) parts.push(workCountries.get(work.country), work.season);
-  return parts.filter(Boolean).join(" · ");
+function workMeta(work) {
+  return [work.type, work.creator, work.year].filter(Boolean).join(" · ");
 }
 
 function workTags(work, limit = work.tags.length) {
   const genre = genreIndex.get(work.genre);
   return `<ul class="tags work-tags" aria-label="作品标签">
-    <li><a class="genre-tag" href="#/works?genre=${genre.id}">${genre.name}</a></li>
+    <li><a href="#/works?genre=${genre.id}">${genre.name}</a></li>
     ${work.tags.slice(0, limit).map((tag) => `<li><a href="#/works?tag=${encodeURIComponent(tag)}">${tag}</a></li>`).join("")}
   </ul>`;
 }
@@ -182,24 +181,51 @@ function artwork(work, decorative = false) {
   </span>`;
 }
 
-function workCard(work, catalogHref) {
-  const href = workDetailHref(work.id, catalogHref);
-  const alternateTitle = work.originalTitle && work.originalTitle !== work.title ? work.originalTitle : "";
-  const preview = catalogHref ? alternateTitle : work.description;
+function doubanScore(work) {
+  const rating = work.douban;
+  let text = "豆瓣评分待核对";
+  if (!rating) return `<span class="douban-score">${text}</span>`;
+  if (rating.score === null) text = "豆瓣暂无评分";
+  if (Number.isFinite(rating.score)) text = `豆瓣 ${rating.score.toFixed(1)} / 10`;
+  if (rating.scope) text += `（${rating.scope}）`;
+  return `<a class="douban-score" href="${rating.url}" title="核对日期 ${rating.checkedOn}">${text}</a>`;
+}
+
+function workCard(work) {
   return `
     <li class="work-card" data-reading-light>
         ${artwork(work, true)}
         <div class="work-card-copy">
-          <p class="work-meta">${workMeta(work, Boolean(catalogHref))}</p>
-          <h3><a class="card-link" href="${href}">${work.title}</a></h3>
-          ${preview ? `<p class="${catalogHref ? "work-meta catalog-original" : "work-preview"}">${preview}</p>` : ""}
+          <p class="work-meta">${workMeta(work)}</p>
+          <h3><a class="card-link" href="${workDetailHref(work.id)}">${work.title}</a></h3>
+          <p class="work-preview">${work.description}</p>
           ${workTags(work, 2)}
         </div>
     </li>`;
 }
 
-function workList(items, catalogHref) {
-  return `<ul class="work-grid">${items.map((work) => workCard(work, catalogHref)).join("")}</ul>`;
+function workList(items) {
+  return `<ul class="work-grid">${items.map(workCard).join("")}</ul>`;
+}
+
+function catalogWorkCard(work, back) {
+  const href = workDetailHref(work.id, back);
+  const original = work.originalTitle !== work.title ? work.originalTitle : "";
+  const meta = [work.creator, work.year, work.season].filter(Boolean).join(" · ");
+  return `
+    <li class="work-card catalog-card">
+      <a class="catalog-cover" href="${href}" aria-label="${work.type}《${work.title}》封面，查看详情">
+        ${artwork(work, true)}
+        <span class="catalog-bookmark" aria-hidden="true">${work.type}</span>
+      </a>
+      <div class="work-card-copy">
+        <h3><a class="catalog-title" href="${href}">${work.title}</a></h3>
+        ${original ? `<p class="work-meta catalog-original">${original}</p>` : ""}
+        <p class="work-meta">${meta}</p>
+        ${workTags(work, 2)}
+        <p class="catalog-rating">${doubanScore(work)}</p>
+      </div>
+    </li>`;
 }
 
 function genreList() {
@@ -281,21 +307,37 @@ function worksPage(title = worksLabel, shelfType = "") {
         </details>
       </form>
       <div class="catalog-result-bar">
-        <p id="result-count" class="result-count" role="status"></p>
+        <p id="result-count" class="result-count" role="status" tabindex="-1"></p>
         <button class="button catalog-recent" type="button" aria-pressed="false">最新收录</button>
       </div>
       <div class="catalog-active" aria-label="已选条件" hidden></div>
       <div id="work-results"></div>
+      <nav class="catalog-pagination" aria-label="作品分页" hidden></nav>
     </section>`;
 }
 
-function workCatalogHref(path, filters, recent) {
+function workCatalogHref(path, filters, recent, page) {
   const params = new URLSearchParams();
   for (const [field, key] of Object.entries(catalogFields)) {
     if (filters[field] && (field !== "type" || path === "works")) params.set(key, filters[field]);
   }
   if (recent) params.set("sort", "recent");
+  if (page > 1) params.set("page", String(page));
   return "#/" + path + (params.size ? "?" + params : "");
+}
+
+function catalogPagination(current, total, href) {
+  const link = (number, text, label) => `<a class="button" href="${href(number)}" data-catalog-page="${number}" aria-label="${label}">${text}</a>`;
+  const disabled = (text) => `<span class="button" aria-disabled="true">${text}</span>`;
+  const pages = Array.from({ length: total }, (_, index) => {
+    const number = index + 1;
+    return number === current
+      ? `<span class="button" aria-current="page" aria-label="第 ${number} 页">${number}</span>`
+      : link(number, number, `第 ${number} 页`);
+  });
+  const previous = current > 1 ? link(current - 1, "上一页", "上一页") : disabled("上一页");
+  const next = current < total ? link(current + 1, "下一页", "下一页") : disabled("下一页");
+  return [previous, ...pages, next].join("");
 }
 
 function workDetailHref(id, back, view) {
@@ -320,6 +362,7 @@ function connectFilters(path, params, shelfType) {
   const results = main.querySelector("#work-results");
   const active = page.querySelector(".catalog-active");
   const recentButton = page.querySelector(".catalog-recent");
+  const pagination = page.querySelector(".catalog-pagination");
   const type = params.get("type");
   const country = params.get("country");
   const genre = params.get("genre");
@@ -333,11 +376,13 @@ function connectFilters(path, params, shelfType) {
   };
   const fields = Object.keys(catalogFields).filter((field) => form.elements.namedItem(field));
   let recent = params.get("sort") === "recent";
+  const requestedPage = params.get("page");
+  let currentPage = /^\d+$/.test(requestedPage) ? Math.max(1, Number(requestedPage)) : 1;
   for (const field of fields) {
     form.elements.namedItem(field).value = filters[field];
   }
 
-  function update(writeAddress = true) {
+  function update(historyMode = "replace") {
     for (const field of fields) {
       filters[field] = form.elements.namedItem(field).value;
     }
@@ -349,7 +394,12 @@ function connectFilters(path, params, shelfType) {
       (!filters.tag || work.tags.includes(filters.tag)) && workMatchesQuery(work, query)
     );
     if (recent) matching.sort((a, b) => (b.addedAt || "").localeCompare(a.addedAt || ""));
-    const returnTo = workCatalogHref(path, { ...filters, query: filters.query.trim() }, recent);
+    const totalPages = Math.max(1, Math.ceil(matching.length / catalogPageSize));
+    currentPage = Math.min(currentPage, totalPages);
+    const first = (currentPage - 1) * catalogPageSize;
+    const address = { ...filters, query: filters.query.trim() };
+    const pageHref = (number) => workCatalogHref(path, address, recent, number);
+    const returnTo = pageHref(currentPage);
     const labels = {
       query: filters.query.trim(), type: filters.type ? catalogMedia[filters.type] : "",
       country: workCountries.get(filters.country), genre: genreIndex.get(filters.genre)?.name, tag: filters.tag,
@@ -364,25 +414,44 @@ function connectFilters(path, params, shelfType) {
     count.textContent = `找到 ${matching.length} 部作品`;
     entryObserver?.disconnect();
     results.innerHTML = matching.length
-      ? workList(matching, returnTo)
+      ? `<ul class="work-grid">${matching.slice(first, first + catalogPageSize).map((work) => catalogWorkCard(work, returnTo)).join("")}</ul>`
       : '<div class="empty-state"><p>没有符合条件的作品。</p><button class="button catalog-clear" type="button" data-clear-work-filter="all">清空筛选</button></div>';
+    pagination.hidden = totalPages <= 1;
+    pagination.innerHTML = totalPages > 1 ? catalogPagination(currentPage, totalPages, pageHref) : "";
     updateArtworkDirectory(path, path, filters);
     siteQuery.value = filters.query;
-    if (writeAddress) history.replaceState(null, "", returnTo);
+    if (historyMode === "push") history.pushState(null, "", returnTo);
+    else if (historyMode === "replace" || (requestedPage !== null && requestedPage !== String(currentPage))) {
+      history.replaceState(null, "", returnTo);
+    }
+  }
+
+  function applyFilters() {
+    currentPage = 1;
+    update();
   }
 
   form.addEventListener("submit", (event) => event.preventDefault());
-  form.addEventListener("input", () => update());
-  recentButton.addEventListener("click", () => { recent = !recent; update(); });
+  form.addEventListener("input", applyFilters);
+  recentButton.addEventListener("click", () => { recent = !recent; applyFilters(); });
+  pagination.addEventListener("click", (event) => {
+    const link = event.target.closest("[data-catalog-page]");
+    if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    currentPage = Number(link.dataset.catalogPage);
+    update("push");
+    count.focus({ preventScroll: true });
+    count.scrollIntoView({ block: "start" });
+  });
   page.addEventListener("click", (event) => {
     const field = event.target.closest("[data-clear-work-filter]")?.dataset.clearWorkFilter;
     if (!field) return;
     if (field === "all") form.reset();
     else form.elements.namedItem(field).value = "";
-    update();
+    applyFilters();
     form.elements.query.focus();
   });
-  update(false);
+  update("initial");
 }
 
 function workPage(work, back) {
@@ -408,7 +477,8 @@ function workPage(work, back) {
             ${work.isbn ? `<div><dt>ISBN</dt><dd>${work.isbn}</dd></div>` : ""}
           </dl>
           <div class="work-overview">
-            <div><strong>读者评分</strong><p data-work-score role="status">正在读取评分…</p></div>
+            <div><strong>Cross 站内评分</strong><p data-work-score role="status">正在读取评分…</p></div>
+            <div><strong>豆瓣评分</strong><p>${doubanScore(work)}</p></div>
             <a class="button button-primary" data-discussion-link href="${workDetailHref(work.id, back, "discussion")}">查看讨论</a>
           </div>
           <div class="work-marks" data-work-marks="${work.id}"></div>

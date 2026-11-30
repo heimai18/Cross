@@ -88,8 +88,7 @@
   line-height: 1.35;
   text-decoration: none;
 }
-.work-tags .genre-tag { background: #352a47; border-color: #644e81; color: #e4d9fb; }
-.work-tags a:is(:hover, :focus-visible) { background: #423558; border-color: var(--accent-border); color: var(--ink); }
+.work-tags a:hover { text-decoration: underline; text-underline-offset: .18em; }
 .work-art {
   display: grid;
   align-self: start;
@@ -244,9 +243,79 @@
 .catalog-chip { gap: .55rem; max-width: 100%; min-height: 2.25rem; border-radius: 10rem; color: var(--accent); overflow-wrap: anywhere; }
 .catalog-clear { min-height: 2.25rem; }
 .catalog-page .empty-state .catalog-clear { margin-top: .55rem; }
-.catalog-page .work-card { grid-template-columns: clamp(3.8rem, 7vw, 5.4rem) minmax(0, 1fr); padding: .72rem; }
-.catalog-page :is(h3, .catalog-original, .work-meta) { overflow-wrap: anywhere; }
-.catalog-page .work-card-copy > .work-tags { margin-top: .45rem; }
+.catalog-page .work-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(.65rem, 1.4vw, 1.15rem);
+}
+.catalog-page .catalog-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0;
+  border-radius: .7rem;
+}
+.catalog-cover {
+  position: relative;
+  display: block;
+  border-bottom: 1px solid var(--line);
+}
+.catalog-cover:focus-visible { outline-offset: -4px; }
+.catalog-cover .work-art {
+  width: 100%;
+  grid-template-rows: minmax(0, 1fr);
+  border: 0;
+  border-radius: 0;
+  transform: none;
+}
+.catalog-card:is(:hover, :focus-within) .work-art { transform: none; }
+.catalog-cover .work-art > img { min-height: 0; }
+.catalog-bookmark {
+  position: absolute;
+  inset: 0 auto auto .65rem;
+  padding: .38rem .42rem .65rem;
+  background: #17161ef5;
+  color: #f1eef8;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 83%, 0 100%);
+  font-size: .74rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.catalog-card .work-card-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: clamp(.65rem, 1.35vw, 1rem);
+  overflow-wrap: anywhere;
+}
+.catalog-card h3 { font-size: clamp(1.02rem, 1.65vw, 1.35rem); }
+.catalog-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  text-decoration: none;
+}
+.catalog-title:hover { text-decoration: underline; text-underline-offset: .15em; }
+.catalog-card .work-meta { font-size: .82rem; }
+.catalog-card .work-tags { margin-block: .55rem; }
+.catalog-card .work-tags a { padding-inline: .45rem; font-size: .76rem; }
+.catalog-card .catalog-rating { margin-top: auto; padding-top: .45rem; }
+.douban-score { color: var(--muted); font-size: .86rem; }
+a.douban-score { color: #e5c17b; text-decoration: none; }
+a.douban-score:hover { text-decoration: underline; text-underline-offset: .18em; }
+.catalog-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .4rem;
+  margin-top: 1.4rem;
+}
+.catalog-pagination .button { min-width: 2.55rem; padding-inline: .62rem; }
+.catalog-pagination [aria-current="page"] { border-color: var(--accent-border); background: var(--accent); color: var(--accent-ink); }
+.catalog-pagination [aria-disabled="true"] { color: var(--muted); opacity: .6; }
 
 .ranking-switch {
   display: inline-flex;
@@ -408,7 +477,11 @@
 @media (hover: hover) and (pointer: fine) {
   [data-reading-light]:hover::after { opacity: .72; }
 }
+@media (max-width: 66rem) {
+  .catalog-page .work-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 @media (max-width: 52rem) {
+  .catalog-page .work-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .genre-detail-columns {
     grid-template-areas: "examples" "description";
     grid-template-columns: minmax(0, 1fr);
@@ -427,6 +500,9 @@
 @media (max-width: 34rem) {
   .genre-grid { grid-template-columns: 1fr; }
   .work-card { padding: .75rem; }
+}
+@media (max-width: 22rem) {
+  .catalog-page .work-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
   [data-reading-light]::after, .work-card .work-art { transition: none; }

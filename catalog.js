@@ -587,6 +587,73 @@ const artworkSources = {
   "true-detective-s1": "https://www.kaleidescape.com/movie-store/tv/true-detective-season-1-2014",
   "hannibal-series": "https://tv.apple.com/us/show/hannibal/umc.cmc.4dwvq6fv6mynzgrvrork4cqm1",
 };
-for (const work of works) work.art = artworkSources[work.id];
+// 豆瓣条目号、评分和可选的季数范围。书籍评分对应链接所指的单个版本。
+const doubanCheckedOn = "2026-11-30";
+const doubanRatings = {
+  "and-then-there-were-none": ["35100861", 9.0],
+  "orient-express": ["37342889", 8.8],
+  "witness-for-the-prosecution": ["1296141", 9.6],
+  "bad-kids-book": ["36414270", 8.0],
+  "the-bad-kids": ["33404425", 8.8],
+  "the-long-night-book": ["26923390", 8.6],
+  "the-long-night": ["33447642", 9.0],
+  "village-of-eight-graves": ["3117785", 7.7],
+  "dogra-magra": ["34939920", 7.7],
+  "tokyo-zodiac-murders": ["1470866", 8.7],
+  "decagon-house": ["1158930", 7.7],
+  "long-goodbye": ["26899541", 8.3],
+  "maltese-falcon": ["10427217", 7.9],
+  "12-angry-men": ["1293182", 9.4],
+  "gone-girl": ["21318488", 8.7],
+  "silence-of-the-lambs": ["1293544", 8.9],
+  "the-message-book": ["3393162", 7.9],
+  "death-notice": ["25884890", 8.2],
+  "sheng-tun": ["27170951", 7.7],
+  "criminal-minds-seventh-reader": ["26277676", 7.5],
+  "criminal-minds-profile": ["2303588", 8.0],
+  "criminal-minds-correction": ["3238242", 7.9],
+  "criminal-minds-undercurrent": ["5904212", 8.2],
+  "criminal-minds-city-light": ["35494923", 7.5],
+  "devotion-of-suspect-x": ["35096279", 9.6],
+  "name-of-the-rose": ["26704404", 8.5],
+  "girl-with-the-dragon-tattoo": ["4292149", 8.5],
+  "roger-ackroyd": ["34985248", 9.3],
+  "death-on-the-nile": ["25697546", 8.6],
+  "abc-murders": ["24737009", 8.5],
+  "murder-at-the-vicarage": ["21617613", 7.2],
+  "murder-is-announced": ["25928086", 7.8],
+  "the-message-film": ["3734112", 8.5],
+  "deep-in-the-heart": ["25917973", 8.7],
+  "silent-witness": ["11510624", 7.8],
+  "lost-in-the-stars": ["35660795", 6.2],
+  "knives-out": ["30318116", 8.1],
+  "memories-of-murder": ["1300299", 8.9],
+  "the-invisible-guest": ["26580232", 8.8],
+  "identity-2003": ["1297192", 8.9],
+  "the-chaser": ["3006309", 8.4],
+  "mother-2009": ["3036460", 8.3],
+  "the-terror-live": ["21360417", 8.7],
+  "forgotten-2017": ["27047871"],
+  "burning-2018": ["26842702", 8.1],
+  "day-and-night-s1": ["26883064", 8.9],
+  "the-long-season": ["35588177", 9.4],
+  "reset-2022": ["35332289", 7.9],
+  "burning-ice": ["26930540", 8.0],
+  "detective-dee-s1": ["2995948", 9.2],
+  "young-justice-bao-s1": ["2157131", 8.7],
+  "sherlock-bbc": ["3986493", 9.5, "第一季"],
+  "signal-2016": ["26310143", 9.2],
+  "true-detective-s1": ["10748120", 9.2],
+  "hannibal-series": ["10539856", 8.6, "第一季"],
+};
+
+for (const work of works) {
+  work.art = artworkSources[work.id];
+  const rating = doubanRatings[work.id];
+  if (!rating) continue;
+  const [subject, score, scope] = rating;
+  const section = work.type === "书籍" ? "book" : "movie";
+  work.douban = { url: `https://${section}.douban.com/subject/${subject}/`, score, scope, checkedOn: doubanCheckedOn };
+}
 
 if (typeof module !== "undefined") module.exports = { genres, works };
