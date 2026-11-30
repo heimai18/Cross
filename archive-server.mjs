@@ -6,12 +6,16 @@ import { extname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import catalog from "./catalog.js";
+import caseCatalog from "./case-catalog.js";
+import { createAccounts } from "./account-server.mjs";
+import { createSoups } from "./soup-server.mjs";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 const dataDir = resolve(root, process.env.ARCHIVE_DATA_DIR || ".archive-data");
 const host = process.env.ARCHIVE_HOST || "127.0.0.1";
 const port = Number(process.env.ARCHIVE_PORT || 4196);
 const workIds = new Set(catalog.works.map(({ id }) => id));
+const cases = new Map(caseCatalog.caseReports.map((entry) => [entry.id, entry]));
 mkdirSync(dataDir, { recursive: true });
 const db = new DatabaseSync(resolve(dataDir, "community.sqlite"));
 db.exec(`
@@ -23,22 +27,39 @@ db.exec(`
   );
   CREATE TABLE IF NOT EXISTS comments (
     id INTEGER PRIMARY KEY, work TEXT NOT NULL, name TEXT NOT NULL,
-    body TEXT NOT NULL, created TEXT NOT NULL
+    body TEXT NOT NULL, created TEXT NOT NULL, spoiler INTEGER NOT NULL DEFAULT 0 CHECK(spoiler IN (0, 1)),
+    timeline_ref TEXT
   );
   CREATE INDEX IF NOT EXISTS comment_work ON comments(work, id);
 `);
+db.exec("BEGIN IMMEDIATE");
+try {
+  const columns = new Set(db.prepare("PRAGMA table_info(comments)").all().map(({ name }) => name));
+  if (!columns.has("spoiler")) {
+    db.exec("ALTER TABLE comments ADD COLUMN spoiler INTEGER NOT NULL DEFAULT 0 CHECK(spoiler IN (0, 1))");
+  }
+  if (!columns.has("timeline_ref")) db.exec("ALTER TABLE comments ADD COLUMN timeline_ref TEXT");
+  db.exec("COMMIT");
+} catch (error) {
+  db.exec("ROLLBACK");
+  throw error;
+}
 const standings = db.prepare("SELECT work, AVG(score) AS average, COUNT(*) AS count FROM votes GROUP BY work");
 const scoreFor = db.prepare("SELECT AVG(score) AS average, COUNT(*) AS count FROM votes WHERE work = ?");
 const ownVote = db.prepare("SELECT score FROM votes WHERE work = ? AND visitor = ?");
-const recentComments = db.prepare("SELECT id, name, body, created FROM comments WHERE work = ? ORDER BY id DESC LIMIT 100");
+const recentComments = db.prepare("SELECT id, name, body, created, spoiler, timeline_ref AS reference FROM comments WHERE work = ? ORDER BY id DESC");
+const discussionSummaries = db.prepare("SELECT work, COUNT(*) AS count, MAX(created) AS latest FROM comments GROUP BY work");
 const saveVote = db.prepare("INSERT INTO votes VALUES (?, ?, ?) ON CONFLICT(work, visitor) DO UPDATE SET score=excluded.score");
-const addComment = db.prepare("INSERT INTO comments(work, name, body, created) VALUES (?, ?, ?, ?)");
+const addComment = db.prepare("INSERT INTO comments(work, name, body, created, spoiler, timeline_ref) VALUES (?, ?, ?, ?, ?, ?)");
+const accounts = createAccounts(db, { workIds, json, problem, readPayload });
+const soups = createSoups(db, { sessionAccount: accounts.sessionAccount, json, problem, readPayload });
 
 function visitorId(req, res) {
   const token = req.headers.cookie?.match(/(?:^|;\s*)archive_reader=([a-f0-9]{48})(?:;|$)/)?.[1];
   if (token) return token;
   const id = randomBytes(24).toString("hex");
-  res.setHeader("Set-Cookie", `archive_reader=${id}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000`);
+  const secure = req.socket.encrypted || process.env.ARCHIVE_SECURE_COOKIES === "1" ? "; Secure" : "";
+  res.appendHeader("Set-Cookie", `archive_reader=${id}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000${secure}`);
   return id;
 }
 
@@ -51,13 +72,13 @@ function problem(status, message) {
   return Object.assign(new Error(message), { status });
 }
 
-async function readPayload(req) {
+async function readPayload(req, maxBytes = 8192) {
   if (!req.headers["content-type"]?.startsWith("application/json")) throw problem(415, "请使用 JSON 提交。");
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > 8192) throw problem(413, "提交内容过长。");
+    if (size > maxBytes) throw problem(413, "提交内容过长。");
     chunks.push(chunk);
   }
   try {
@@ -73,31 +94,47 @@ function discussion(work, visitor) {
   return { ...scoreFor.get(work), myScore: ownVote.get(work, visitor)?.score ?? null, comments: recentComments.all(work) };
 }
 
-async function community(req, res, path) {
-  if (path === "/api/community" && req.method === "GET") {
-    return json(res, 200, { scores: standings.all().filter(({ work }) => workIds.has(work)) });
-  }
-  const route = path.match(/^\/api\/works\/([a-z0-9-]+)(?:\/(rating|comments))?$/);
-  if (!route || !workIds.has(route[1])) throw problem(404, "找不到这部作品。");
-  const [, work, action] = route;
-  if (req.method === "GET" && !action) return json(res, 200, discussion(work, visitorId(req, res)));
-  if (req.method !== "POST" || !action) throw problem(405, "这个地址不接受该请求。");
-  if (req.headers.origin && !["http://", "https://"].some((scheme) => req.headers.origin === scheme + req.headers.host)) {
+function checkPostOrigin(req) {
+  if (req.headers["sec-fetch-site"] === "cross-site" || (req.headers.origin &&
+    !["http://", "https://"].some((scheme) => req.headers.origin === scheme + req.headers.host))) {
     throw problem(403, "请在档案馆页面内提交。");
   }
-  if (req.headers["sec-fetch-site"] === "cross-site") throw problem(403, "请在档案馆页面内提交。");
-  const visitor = visitorId(req, res);
+}
+
+async function community(req, res, path) {
+  if (path === "/api/community" && req.method === "GET") {
+    const summaries = discussionSummaries.all();
+    return json(res, 200, {
+      scores: standings.all().filter(({ work }) => workIds.has(work)),
+      discussions: summaries.filter(({ work }) => workIds.has(work)),
+      caseDiscussions: summaries.filter(({ work }) => work.startsWith("case:") && cases.has(work.slice(5)))
+        .map(({ work, count, latest }) => ({ id: work.slice(5), count, latest })),
+    });
+  }
+  const route = path.match(/^\/api\/(works|cases)\/([a-z0-9-]+)(?:\/(rating|comments))?$/);
+  if (!route) throw problem(404, "找不到讨论。");
+  const [, type, id, action] = route;
+  const entry = type === "cases" ? cases.get(id) : null;
+  if (type === "cases" ? !entry : !workIds.has(id)) throw problem(404, "找不到讨论。");
+  const work = entry ? "case:" + id : id;
+  const visitor = entry ? null : visitorId(req, res);
+  const snapshot = () => entry ? { comments: recentComments.all(work) } : discussion(work, visitor);
+  if (req.method === "GET" && !action) return json(res, 200, snapshot());
+  if (req.method !== "POST" || !action) throw problem(405, "这个地址不接受该请求。");
   const body = await readPayload(req);
   if (action === "rating") {
+    if (entry) throw problem(405, "案件讨论不提供评分。");
     if (!Number.isInteger(body.score) || body.score < 1 || body.score > 5) throw problem(400, "请选择 1 至 5 星。");
     saveVote.run(work, visitor, body.score);
   } else {
     const name = typeof body.name === "string" ? body.name.trim() || "匿名读者" : "匿名读者";
     const comment = typeof body.body === "string" ? body.body.trim() : "";
     if (name.length > 24 || !comment || comment.length > 800) throw problem(400, "昵称最多 24 字，评论需为 1 至 800 字。");
-    addComment.run(work, name, comment, new Date().toISOString());
+    const reference = entry && body.reference ? body.reference : null;
+    if (reference !== null && !entry.timeline.some((row) => row.id === reference)) throw problem(400, "请选择本案的时间线记录。");
+    addComment.run(work, name, comment, new Date().toISOString(), body.spoiler === true ? 1 : 0, reference);
   }
-  return json(res, action === "comments" ? 201 : 200, discussion(work, visitor));
+  return json(res, action === "comments" ? 201 : 200, snapshot());
 }
 
 const types = {
@@ -105,8 +142,8 @@ const types = {
   ".css": "text/css; charset=utf-8", ".png": "image/png", ".jpg": "image/jpeg",
   ".webp": "image/webp", ".woff2": "font/woff2",
 };
-const pages = new Set(["/index.html", "/styles.css", "/home.css", "/reading.css",
-  "/catalog.js", "/archive.js", "/app.js", "/community.js", "/ghost-cursor.js"]);
+const pages = new Set(["/index.html", "/styles.css", "/home.css", "/reading.css", "/features.css",
+  "/catalog.js", "/case-catalog.js", "/cases.js", "/archive.js", "/app.js", "/community.js", "/reader.js", "/soups.js", "/ghost-cursor.js"]);
 
 async function serve(req, res, path) {
   if (path === "/") path = "/index.html";
@@ -129,7 +166,12 @@ const server = createServer(async (req, res) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   try {
     const { pathname } = new URL(req.url, "http://localhost");
-    if (pathname.startsWith("/api/")) return await community(req, res, pathname);
+    if (pathname.startsWith("/api/")) {
+      if (req.method === "POST") checkPostOrigin(req);
+      if (pathname === "/api/account" || pathname.startsWith("/api/account/")) return await accounts.handle(req, res, pathname);
+      if (pathname === "/api/soups" || pathname.startsWith("/api/soups/")) return await soups(req, res, pathname);
+      return await community(req, res, pathname);
+    }
     return await serve(req, res, pathname);
   } catch (error) {
     if (!error.status) console.error(error);
@@ -138,4 +180,4 @@ const server = createServer(async (req, res) => {
   }
 });
 
-server.listen(port, host, () => console.log(`CrossRoad http://${host}:${port}/`));
+server.listen(port, host, () => console.log(`Cross http://${host}:${server.address().port}/`));

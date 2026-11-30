@@ -5,14 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="从本格解谜到社会派悬疑，按阅读和观影口味找作品。">
     <meta name="theme-color" content="#111116">
-    <title>CrossRoad</title>
+    <title>Cross</title>
     <link rel="icon" type="image/png" href="assets/crossroad-poster.png">
     <link rel="stylesheet" href="styles.css">
     <link rel="stylesheet" href="reading.css">
     <link rel="stylesheet" href="home.css">
+    <link rel="stylesheet" href="features.css">
     <script src="catalog.js" defer></script>
+    <script src="case-catalog.js" defer></script>
     <script src="archive.js" defer></script>
     <script src="community.js" defer></script>
+    <script src="reader.js" defer></script>
+    <script src="soups.js" defer></script>
+    <script src="cases.js" defer></script>
     <script src="app.js" defer></script>
     <script src="ghost-cursor.js" defer></script>
   </head>
@@ -40,9 +45,9 @@
     <a class="skip-link" href="#main-content">跳到正文</a>
     <header class="masthead">
       <div class="shell masthead-inner">
-        <div class="brand-lockup">
-          <button class="brand-symbol" type="button" aria-label="顺时针旋转 CrossRoad 图标 45 度" title="旋转图标">
-            <span class="brand-mark" aria-hidden="true">
+        <a class="brand brand-lockup" href="#/" aria-label="Cross 首页">
+          <span class="brand-symbol" aria-hidden="true">
+            <span class="brand-mark">
               <span class="brand-material">
                 <picture>
                   <source media="(prefers-reduced-motion: no-preference)" type="image/webp" srcset="assets/crossroad-motion.webp">
@@ -56,14 +61,34 @@
                 <use href="#crossroad-tip" transform="rotate(315 64 64)"/>
               </svg>
             </span>
-          </button>
-          <a class="brand" href="#/">CrossRoad</a>
-        </div>
+          </span>
+          <span>Cross</span>
+        </a>
         <nav aria-label="主导航">
-          <a data-section="home" href="#/">首页</a>
-          <a data-section="works" href="#/works">作品库</a>
-          <a data-section="genres" href="#/genres">流派指南</a>
+          <a data-section="soups" href="#/soups">海龟汤</a>
+          <a data-section="whispers" href="#/whispers">密语区</a>
+          <a data-section="rankings" href="#/rankings">榜单区</a>
+          <a data-section="archive" href="#/archive">我的档案</a>
         </nav>
+        <div class="masthead-tools">
+          <button class="search-toggle" type="button" aria-label="展开搜索" aria-controls="site-search" aria-expanded="false">
+            <span class="search-mark" aria-hidden="true"></span>
+          </button>
+          <form id="site-search" class="site-search" role="search" aria-label="站内作品搜索">
+            <label class="visually-hidden" for="site-query">全站搜索</label>
+            <input id="site-query" name="query" type="search" placeholder="搜索作品、作者或题材" maxlength="120">
+            <button type="submit" aria-label="搜索"><span class="search-mark" aria-hidden="true"></span></button>
+          </form>
+          <div class="masthead-account" data-guest-links>
+            <a href="#/archive/register">注册</a>
+            <a class="masthead-login" href="#/archive/login">登录</a>
+          </div>
+          <div class="masthead-account" data-reader-links hidden>
+            <span data-masthead-reader></span>
+            <button type="button" data-masthead-logout>退出登录</button>
+          </div>
+          <p class="masthead-feedback visually-hidden" data-masthead-feedback role="status"></p>
+        </div>
       </div>
     </header>
     <div class="shell archive-layout">
@@ -71,15 +96,17 @@
         <button class="directory-toggle" type="button" aria-controls="archive-directory" aria-expanded="false">档案目录</button>
         <nav id="archive-directory" aria-label="档案目录"></nav>
       </aside>
-      <main id="main-content" tabindex="-1">
-        <noscript><p>请启用 JavaScript，以浏览流派和作品。</p></noscript>
-      </main>
-    </div>
-    <footer class="site-footer">
-      <div class="shell footer-inner">
-        <a class="brand" href="#/">CrossRoad</a>
-        <p>推理小说、电影与剧集</p>
+      <div class="archive-reading" role="region" aria-label="档案正文" tabindex="0">
+        <main id="main-content" tabindex="-1">
+          <noscript><p>请启用 JavaScript，以浏览流派和作品。</p></noscript>
+        </main>
+        <footer class="site-footer">
+          <div class="footer-inner">
+            <a class="brand" href="#/">Cross</a>
+            <p>推理小说、电影与剧集</p>
+          </div>
+        </footer>
       </div>
-    </footer>
+    </div>
   </body>
 </html>
