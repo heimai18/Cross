@@ -37,7 +37,9 @@ function caseCard(entry, details = "", href = `#/cases/${entry.id}`) {
 
 function casesPage() {
   return `<section class="chapter cases-page">
-    <h1>真实案件</h1><p class="page-intro">从公开记录回看案情、时间线与仍在等待证据的问题。</p>
+    <h1>真实案件</h1>
+    ${archiveRoomLinks("cases")}
+    <p class="page-intro">从公开记录回看案情、时间线与仍在等待证据的问题。</p>
     <form class="filter-form discussion-filters" role="search" aria-label="筛选案件">
       <label class="search-field">搜索案件<input name="q" type="search" placeholder="搜案名、地点或关键词" maxlength="120"></label>
       <label>案件状态<select name="status"><option value="">全部</option>${Object.entries(caseStatus).map(([id, label]) =>

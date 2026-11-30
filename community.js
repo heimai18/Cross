@@ -14,6 +14,89 @@ async function communityRequest(path, body) {
 const shortDate = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium" });
 const commentDate = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short" });
 
+function guestbookPage() {
+  return `<section class="chapter guestbook-page">
+    <h1>留言区</h1>
+    <p class="page-intro">分享站点建议、作品收录提议，或和其他读者交流。</p>
+    <div data-guestbook-compose></div>
+    <section class="detail-section reading-width" aria-labelledby="guestbook-title">
+      <h2 id="guestbook-title">公开留言</h2>
+      <p class="margin-note" role="status" data-guestbook-status>正在读取留言…</p>
+      <ol class="comment-list" data-guestbook-list></ol>
+    </section>
+  </section>`;
+}
+
+async function connectGuestbook(page) {
+  const compose = page.querySelector("[data-guestbook-compose]");
+  const status = page.querySelector("[data-guestbook-status]");
+  const list = page.querySelector("[data-guestbook-list]");
+  const endpoint = "/api/guestbook";
+  const loginHref = readerLink("login") + "?" + new URLSearchParams({ next: "guestbook" });
+
+  function paint(comments) {
+    status.textContent = comments.length ? "" : "还没有公开留言。";
+    list.innerHTML = comments.map(({ name, created, body }) => `<li>
+      <header><strong>${escapeHtml(name)}</strong>
+        <time datetime="${escapeHtml(created)}">${commentDate.format(new Date(created))}</time></header>
+      <p>${escapeHtml(body)}</p>
+    </li>`).join("");
+  }
+
+  if (!onlineCommunity) {
+    status.textContent = "请通过「打开网站.cmd」启动 Cross 后查看留言。";
+    return;
+  }
+  let data;
+  try {
+    data = await communityRequest(endpoint);
+  } catch {
+    status.textContent = "留言暂时无法读取，请刷新重试。";
+    return;
+  }
+  if (!page.isConnected) return;
+  paint(data.comments);
+  if (!data.signedIn) {
+    compose.innerHTML = `<a class="button button-primary" href="${loginHref}">登录后留言</a>`;
+    return;
+  }
+  compose.innerHTML = `<form class="comment-form reading-width" aria-label="发表留言">
+    <label>留言<textarea name="body" rows="4" maxlength="800" required></textarea></label>
+    <div class="reader-actions">
+      <button class="button button-primary" type="submit">发表留言</button>
+      <a class="text-link" href="${loginHref}" hidden>重新登录</a>
+    </div>
+    <p class="margin-note" role="status"></p>
+  </form>`;
+  const form = compose.querySelector("form");
+  const field = form.elements.body;
+  const submit = form.querySelector("button");
+  const feedback = form.querySelector("[role=status]");
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (submit.disabled) return;
+    const body = field.value.trim();
+    if (!body) {
+      feedback.textContent = "请输入留言内容。";
+      field.focus();
+      return;
+    }
+    submit.disabled = field.readOnly = true;
+    feedback.textContent = "正在发表…";
+    try {
+      const { comments } = await communityRequest(endpoint, { body });
+      paint(comments);
+      field.value = "";
+      feedback.textContent = "留言已发表。";
+    } catch (error) {
+      feedback.textContent = error.message;
+      if (error.status === 401) form.querySelector("a").hidden = false;
+    } finally {
+      submit.disabled = field.readOnly = false;
+    }
+  });
+}
+
 function compactWorkLink(work, { details = "", href = `#/works/${work.id}`, metadata = workMeta(work) } = {}) {
   return `<a class="compact-work" href="${href}">
     ${artwork(work, true)}

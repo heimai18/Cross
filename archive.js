@@ -115,52 +115,66 @@ function connectArchiveCrosshair(intro) {
 }
 
 function archiveHome() {
-  const shelfLinks = Object.entries(shelves).map(([id, shelf]) => {
-    const count = works.filter((work) => work.type === shelf.type).length;
-    return { label: shelf.label, href: "#/shelf/" + id, icon: id, description: count + " 部作品" };
-  });
-  const categories = [
-    { label: "流派指南", href: "#/genres", icon: "genres", description: genres.length + " 个流派" },
-    ...shelfLinks,
-    { label: "真实案件", href: "#/cases", icon: "cases", description: "案件时间线与公开来源", featured: true },
-    { label: "海龟汤", href: "#/soups", icon: "soups", description: "单人推理与玩家创作", featured: true },
-  ];
   const featuredIds = [
-    "orient-express", "the-bad-kids", "witness-for-the-prosecution", "tokyo-zodiac-murders", "the-long-night",
+    "orient-express", "the-invisible-guest", "the-message-film", "the-long-night",
   ];
-  const featured = featuredIds.map((id) => workIndex.get(id)).filter(Boolean);
+  const featured = featuredIds.map((id) => workIndex.get(id));
+  const entry = caseIndex.get("gardner-museum");
 
   return `
-    <section class="archive-intro" aria-labelledby="archive-title">
-      <div class="archive-crosshair" aria-hidden="true"></div>
-      <div class="archive-intro-copy">
-        <h1 id="archive-title">${archiveName}</h1>
-        <p class="archive-tagline">线索在此交会，谜底留到最后。</p>
-        <p>每个谜案都有一个交点。有人在这里做了选择，有人留下了线索，读者往往走到最后，才看清它们如何相连。Cross 收录悬疑推理小说、电影与剧集。循着线索找下一部作品，读完或看完，再到密语区聊聊你是从哪里开始怀疑的。</p>
+    <div class="archive-home">
+      <section class="archive-intro" aria-labelledby="archive-title">
+        <div class="archive-crosshair" aria-hidden="true"></div>
+        <div class="archive-intro-copy">
+          <h1 id="archive-title">线索在此交会，<span>谜底留到最后。</span></h1>
+          <p>浏览悬疑小说、电影与剧集，探索真实案件，解一道海龟汤。</p>
+          <a class="button button-primary home-browse" href="#/works">浏览悬疑作品</a>
+        </div>
+      </section>
+      <section class="archive-section" aria-labelledby="archive-featured">
+        <div class="section-heading">
+          <div>
+            <h2 id="archive-featured">馆藏精选</h2>
+            <p class="home-featured-theme">同一桩案，几种说法</p>
+          </div>
+          <a class="text-link home-all" href="#/works">查看全部作品</a>
+        </div>
+        <ul class="featured-grid">
+          ${featured.map((work) => catalogWorkCard(work)).join("")}
+        </ul>
+      </section>
+      <nav class="home-categories" aria-label="馆藏分类">
+        <a href="#/genres">流派指南</a>
+        ${Object.entries(shelves).map(([id, shelf]) => `<a href="#/shelf/${id}">${shelf.label}</a>`).join("")}
+      </nav>
+      <div class="home-previews">
+        <section aria-labelledby="home-cases">
+          <h2 id="home-cases"><a href="#/cases">真实案件</a></h2>
+          <a class="feature-card" href="#/cases/${entry.id}">
+            <span class="work-meta">${caseStatus[entry.status]}</span>
+            <h3>${entry.title}</h3>
+            <p>${entry.summary}</p>
+          </a>
+        </section>
+        <section aria-labelledby="home-soups">
+          <h2 id="home-soups"><a href="#/soups">海龟汤</a></h2>
+          <a class="feature-card" href="#/soups" data-home-soup>
+            <h3>浏览精选题目</h3>
+          </a>
+        </section>
       </div>
-    </section>
-    <ul class="category-grid" aria-label="分类入口">
-      ${categories.map(({ label, href, icon, description, featured }) => `
-        <li${featured ? ' class="category-feature"' : ""}><a href="${href}" class="category-card" data-reading-light>
-          <span class="category-icon icon-${icon}" aria-hidden="true"></span>
-          <span><strong>${label}</strong><small>${description}</small></span>
-        </a></li>`).join("")}
-    </ul>
-    <section class="archive-section" aria-labelledby="archive-featured">
-      <div class="section-heading">
-        <h2 id="archive-featured">馆藏精选</h2>
-        <a class="archive-all" href="#/works">查看全部作品</a>
-      </div>
-      <ul class="featured-grid">
-        ${featured.map((work) => `
-          <li class="featured-card" data-reading-light>
-            ${artwork(work, true)}
-            <div class="featured-meta">
-              <span>${workMeta(work)}</span>
-              <h3><a class="card-link" href="#/works/${work.id}">${work.title}</a></h3>
-              ${workTags(work, 1)}
-            </div>
-          </li>`).join("")}
-      </ul>
-    </section>`;
+    </div>`;
+}
+
+async function connectHomeSoup(card) {
+  if (!onlineCommunity) return;
+  try {
+    const { featured: [puzzle] } = await communityRequest("/api/soups");
+    if (!puzzle || !card.isConnected) return;
+    card.href = `#/soups/${puzzle.id}`;
+    card.innerHTML = `<span class="work-meta">${soupLevels[puzzle.difficulty]} · 约 ${puzzle.minutes} 分钟</span>
+      <h3>${escapeHtml(puzzle.title)}</h3><p>${escapeHtml(puzzle.premise.split("。", 1)[0])}。</p>`;
+  } catch {
+    // Keep the link to the collection available if the preview cannot load.
+  }
 }

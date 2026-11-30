@@ -53,6 +53,7 @@ const saveVote = db.prepare("INSERT INTO votes VALUES (?, ?, ?) ON CONFLICT(work
 const addComment = db.prepare("INSERT INTO comments(work, name, body, created, spoiler, timeline_ref) VALUES (?, ?, ?, ?, ?, ?)");
 const accounts = createAccounts(db, { workIds, json, problem, readPayload });
 const soups = createSoups(db, { sessionAccount: accounts.sessionAccount, json, problem, readPayload });
+const guestbookThread = "site:guestbook";
 
 function visitorId(req, res) {
   const token = req.headers.cookie?.match(/(?:^|;\s*)archive_reader=([a-f0-9]{48})(?:;|$)/)?.[1];
@@ -99,6 +100,19 @@ function checkPostOrigin(req) {
     !["http://", "https://"].some((scheme) => req.headers.origin === scheme + req.headers.host))) {
     throw problem(403, "请在档案馆页面内提交。");
   }
+}
+
+async function guestbook(req, res) {
+  const account = accounts.sessionAccount(req);
+  const snapshot = () => ({ signedIn: Boolean(account), comments: recentComments.all(guestbookThread) });
+  if (req.method === "GET") return json(res, 200, snapshot());
+  if (req.method !== "POST") throw problem(405, "这个地址不接受该请求。");
+  if (!account) throw problem(401, "请先登录后再发表留言。");
+  const payload = await readPayload(req);
+  const body = typeof payload.body === "string" ? payload.body.trim() : "";
+  if (!body || body.length > 800) throw problem(400, "留言需为 1 至 800 字。");
+  addComment.run(guestbookThread, account.username, body, new Date().toISOString(), 0, null);
+  return json(res, 201, snapshot());
 }
 
 async function community(req, res, path) {
@@ -170,6 +184,7 @@ const server = createServer(async (req, res) => {
       if (req.method === "POST") checkPostOrigin(req);
       if (pathname === "/api/account" || pathname.startsWith("/api/account/")) return await accounts.handle(req, res, pathname);
       if (pathname === "/api/soups" || pathname.startsWith("/api/soups/")) return await soups(req, res, pathname);
+      if (pathname === "/api/guestbook") return await guestbook(req, res);
       return await community(req, res, pathname);
     }
     return await serve(req, res, pathname);

@@ -32,7 +32,7 @@ function signOutReader() {
     }
     const marks = main.querySelector("[data-work-marks]");
     if (marks) void connectWorkMarks(marks, workIndex.get(marks.dataset.workMarks), account);
-    if (main.querySelector(".soup-page")) render(false);
+    if (main.querySelector(".soup-page, .guestbook-page")) render(false);
     if (focusMasthead) mastheadGuest.querySelector(".masthead-login").focus({ preventScroll: true });
   }).finally(() => { signingOut = undefined; });
   return signingOut;
@@ -66,7 +66,7 @@ function readerLink(screen, mark) {
 
 function readerPage() {
   return `<section class="chapter reader-page">
-    <h1>我的档案</h1>
+    <h1>个人档案</h1>
     <div data-reader-content><p class="page-intro" role="status">正在读取档案…</p></div>
   </section>`;
 }
@@ -76,7 +76,9 @@ function connectReaderForm(content, screen, mark, next) {
   const title = register ? "创建账号" : "登录";
   const message = mark
     ? `登录后将《${workIndex.get(mark.work).title}》标为「${markLabels[mark.status]}」。`
-    : "登录后即可在不同设备上查看自己的想看和已看记录。";
+    : next === "guestbook"
+      ? "登录后即可在留言区发表留言。"
+      : "登录后即可在不同设备上查看自己的想看和已看记录。";
   const switchScreen = readerLink(register ? "login" : "register", mark) + (next ? "?" + new URLSearchParams({ next }) : "");
   content.innerHTML = `<p class="page-intro">${message}</p>
     <form class="reader-form" aria-label="${title}">
@@ -212,7 +214,8 @@ async function connectReaderPage(page, screen, params) {
     else {
       const mark = pendingMark(params);
       const next = params.get("next");
-      connectReaderForm(content, screen, mark, !mark && /^soups\/[a-z0-9-]+$/.test(next ?? "") ? next : undefined);
+      const validNext = next === "guestbook" || /^soups\/[a-z0-9-]+$/.test(next ?? "");
+      connectReaderForm(content, screen, mark, !mark && validNext ? next : undefined);
     }
   } catch {
     content.textContent = "暂时无法读取个人档案，请刷新重试。";
@@ -221,7 +224,7 @@ async function connectReaderPage(page, screen, params) {
 
 async function connectWorkMarks(container, work, knownAccount) {
   if (!onlineCommunity) {
-    container.innerHTML = '<a class="text-link" href="#/archive">我的档案</a>';
+    container.innerHTML = '<a class="text-link" href="#/archive">个人档案</a>';
     return;
   }
   container.innerHTML = `<div class="reader-actions" role="group" aria-label="标记作品">

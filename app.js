@@ -1,5 +1,6 @@
 const main = document.querySelector("#main-content");
 const readingPane = main.parentElement;
+const archiveLayout = readingPane.parentElement;
 const navigationLinks = document.querySelectorAll("[data-section]");
 const genreIndex = new Map(genres.map((genre) => [genre.id, genre]));
 const workIndex = new Map(works.map((work) => [work.id, work]));
@@ -64,11 +65,13 @@ document.addEventListener("pointerdown", (event) => {
     !searchForm.contains(event.target) && !searchToggle.contains(event.target)) setSearchOpen(false);
 });
 
-homeBrand.addEventListener("click", (event) => {
-  if (location.hash !== homeBrand.hash || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-  event.preventDefault();
-  render(true);
-});
+for (const link of [homeBrand, masthead.querySelector('[data-section="home"]')]) {
+  link.addEventListener("click", (event) => {
+    if ((location.hash && location.hash !== link.hash) || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    render(true);
+  });
+}
 directoryButton.addEventListener("click", () => {
   const expanded = directoryButton.getAttribute("aria-expanded") === "true";
   directoryButton.setAttribute("aria-expanded", String(!expanded));
@@ -228,6 +231,13 @@ function catalogWorkCard(work, back) {
     </li>`;
 }
 
+function archiveRoomLinks(active) {
+  return `<nav class="archive-room-links" aria-label="档案室分类">
+    <a href="#/works"${active === "works" ? ' aria-current="location"' : ""}>${worksLabel}</a>
+    <a href="#/cases"${active === "cases" ? ' aria-current="location"' : ""}>真实案件</a>
+  </nav>`;
+}
+
 function genreList() {
   return `<ul class="genre-grid">${genres.map((genre) => `
     <li>
@@ -286,6 +296,7 @@ function worksPage(title = worksLabel, shelfType = "") {
   return `
     <section class="chapter catalog-page">
       <h1>${title}</h1>
+      ${archiveRoomLinks("works")}
       <form class="filter-form catalog-filters" role="search" aria-label="筛选作品">
         <label class="search-field">关键词
           <input name="query" type="search" placeholder="搜作品名、创作者、主演或系列" maxlength="120">
@@ -513,12 +524,15 @@ function render(focusMain = false) {
   const [path, query = ""] = route.split("?", 2);
   const params = new URLSearchParams(query);
   const [section, id, extra] = path.split("/");
+  const home = !path;
+  const archiveRoom = ["works", "shelf", "genres", "cases"].includes(section);
+  const navSection = home ? "home" : archiveRoom ? "catalog" : section;
   const genre = genreIndex.get(id);
   const work = workIndex.get(id);
   const caseEntry = section === "cases" ? caseIndex.get(id) : undefined;
   let directoryPath = path;
   let page = { title: "找不到页面", html: '<section class="chapter"><h1>找不到页面</h1><p><a class="text-link" href="#/">返回首页</a></p></section>' };
-  if (!path) {
+  if (home) {
     page = { title: "", html: archiveHome() };
   } else if (section === "genres" && !extra) {
     if (!id) {
@@ -543,6 +557,8 @@ function render(focusMain = false) {
     page = { title: "密语区", html: whispersPage() };
   } else if (path === "rankings") {
     page = { title: "榜单区", html: rankingsPage() };
+  } else if (path === "guestbook") {
+    page = { title: "留言区", html: guestbookPage() };
   } else if (path === "cases") {
     page = { title: "真实案件", html: casesPage() };
   } else if (caseEntry && !extra) {
@@ -551,19 +567,22 @@ function render(focusMain = false) {
     const editor = id === "new" || extra === "edit";
     page = { title: editor ? "创作海龟汤" : "海龟汤", html: soupPage(id, editor) };
   } else if (path === "archive" || path === "archive/login" || path === "archive/register") {
-    page = { title: "我的档案", html: readerPage() };
+    page = { title: "个人档案", html: readerPage() };
   }
 
   entryObserver?.disconnect();
   disconnectCrosshair?.();
+  archiveLayout.classList.toggle("archive-layout--home", home);
+  directory.parentElement.hidden = home;
   main.innerHTML = page.html;
   if (focusMain) setSearchOpen(false);
   const intro = main.querySelector(".archive-intro");
   disconnectCrosshair = intro ? connectArchiveCrosshair(intro) : undefined;
+  if (home) void connectHomeSoup(main.querySelector("[data-home-soup]"));
   document.title = page.title ? `${page.title} | ${archiveName}` : archiveName;
   for (const link of navigationLinks) {
-    const active = link.dataset.section === section;
-    if (active) link.setAttribute("aria-current", id ? "location" : "page");
+    const active = link.dataset.section === navSection;
+    if (active) link.setAttribute("aria-current", link.hash.slice(2) === path ? "page" : "location");
     else link.removeAttribute("aria-current");
   }
   updateArtworkDirectory(path, directoryPath);
@@ -578,6 +597,7 @@ function render(focusMain = false) {
   if (activeCaseFilters) connectCaseCatalog(main.querySelector(".cases-page"), activeCaseFilters, updateCaseDirectory);
   if (path === "whispers") void connectWhispers(main.querySelector(".whispers-page"));
   if (path === "rankings") void connectRankingPage(main.querySelector(".rankings-page"));
+  if (path === "guestbook") void connectGuestbook(main.querySelector(".guestbook-page"));
   const reader = main.querySelector(".reader-page");
   if (reader) void connectReaderPage(reader, id, params);
   const soup = main.querySelector(".soup-page");

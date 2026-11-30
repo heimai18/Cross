@@ -16,7 +16,10 @@ async function probe() {
     const response = await fetch(origin + "/api/soups", { signal: AbortSignal.timeout(900) });
     if (!response.ok) return "incompatible";
     const body = await response.json();
-    return Array.isArray(body.featured) && Array.isArray(body.published) ? "ready" : "incompatible";
+    if (!Array.isArray(body.featured) || !Array.isArray(body.published)) return "incompatible";
+    const guestbook = await fetch(origin + "/api/guestbook", { signal: AbortSignal.timeout(900) });
+    if (!guestbook.ok || !Array.isArray((await guestbook.json()).comments)) return "incompatible";
+    return "ready";
   } catch (error) {
     if (error.cause?.code === "ECONNREFUSED") return "absent";
     return "unreachable";
