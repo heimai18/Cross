@@ -31,6 +31,9 @@ db.exec(`
     timeline_ref TEXT
   );
   CREATE INDEX IF NOT EXISTS comment_work ON comments(work, id);
+  CREATE TABLE IF NOT EXISTS newsletter_subscribers (
+    email TEXT PRIMARY KEY, registered_at TEXT NOT NULL
+  );
 `);
 db.exec("BEGIN IMMEDIATE");
 try {
@@ -52,7 +55,8 @@ const discussionSummaries = db.prepare("SELECT work, COUNT(*) AS count, MAX(crea
 const saveVote = db.prepare("INSERT INTO votes VALUES (?, ?, ?) ON CONFLICT(work, visitor) DO UPDATE SET score=excluded.score");
 const addComment = db.prepare("INSERT INTO comments(work, name, body, created, spoiler, timeline_ref) VALUES (?, ?, ?, ?, ?, ?)");
 const accounts = createAccounts(db, { workIds, json, problem, readPayload });
-const soups = createSoups(db, { sessionAccount: accounts.sessionAccount, json, problem, readPayload });
+const soups = createSoups(db, { sessionAccount: accounts.sessionAccount, visitorId, json, problem, readPayload });
+const registerSubscriber = db.prepare("INSERT INTO newsletter_subscribers VALUES (?, ?) ON CONFLICT(email) DO NOTHING");
 const guestbookThread = "site:guestbook";
 
 function visitorId(req, res) {
@@ -115,6 +119,19 @@ async function guestbook(req, res) {
   return json(res, 201, snapshot());
 }
 
+async function subscribe(req, res) {
+  if (req.method !== "POST") throw problem(405, "这个地址不接受该请求。");
+  const body = await readPayload(req, 2048);
+  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  if (!email || email.length > 254 || !/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(email)) {
+    throw problem(400, "请输入有效的邮箱地址。");
+  }
+  const { changes } = registerSubscriber.run(email, new Date().toISOString());
+  return json(res, changes ? 201 : 200, {
+    message: changes ? "订阅已登记，周报投递尚未开启。" : "这个邮箱已经登记订阅，周报投递尚未开启。",
+  });
+}
+
 async function community(req, res, path) {
   if (path === "/api/community" && req.method === "GET") {
     const summaries = discussionSummaries.all();
@@ -161,7 +178,8 @@ const pages = new Set(["/index.html", "/styles.css", "/home.css", "/reading.css"
 
 async function serve(req, res, path) {
   if (path === "/") path = "/index.html";
-  const type = types[extname(path)];
+  const isHomeVideo = path === "/assets/reelmark-lake.mp4";
+  const type = isHomeVideo ? "video/mp4" : types[extname(path)];
   if (!type || (!pages.has(path) && !/^\/assets\/(?:covers\/)?[a-z0-9-]+\.[a-z0-9]+$/.test(path))) {
     throw problem(404, "找不到页面。");
   }
@@ -171,9 +189,25 @@ async function serve(req, res, path) {
   if (!info?.isFile()) throw problem(404, "找不到文件。");
   if (path === "/index.html") visitorId(req, res);
   const headers = { "Content-Type": type, "Content-Length": info.size, "Cache-Control": "no-cache" };
-  res.writeHead(200, headers);
+  let range;
+  if (isHomeVideo) {
+    headers["Accept-Ranges"] = "bytes";
+    const match = req.method === "GET" && /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? "");
+    if (match && (match[1] || match[2])) {
+      const start = match[1] ? Number(match[1]) : Math.max(0, info.size - Number(match[2]));
+      const end = match[1] && match[2] ? Math.min(info.size - 1, Number(match[2])) : info.size - 1;
+      if (start > end) {
+        res.writeHead(416, { "Accept-Ranges": "bytes", "Content-Range": `bytes */${info.size}` });
+        return res.end();
+      }
+      range = { start, end };
+      headers["Content-Length"] = end - start + 1;
+      headers["Content-Range"] = `bytes ${start}-${end}/${info.size}`;
+    }
+  }
+  res.writeHead(range ? 206 : 200, headers);
   if (req.method === "HEAD") return res.end();
-  createReadStream(file).on("error", () => res.destroy()).pipe(res);
+  createReadStream(file, range).on("error", () => res.destroy()).pipe(res);
 }
 
 const server = createServer(async (req, res) => {
@@ -185,6 +219,7 @@ const server = createServer(async (req, res) => {
       if (pathname === "/api/account" || pathname.startsWith("/api/account/")) return await accounts.handle(req, res, pathname);
       if (pathname === "/api/soups" || pathname.startsWith("/api/soups/")) return await soups(req, res, pathname);
       if (pathname === "/api/guestbook") return await guestbook(req, res);
+      if (pathname === "/api/newsletter") return await subscribe(req, res);
       return await community(req, res, pathname);
     }
     return await serve(req, res, pathname);

@@ -23,6 +23,11 @@ export function createAccounts(db, { workIds, json, problem, readPayload }) {
       work TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('want', 'seen')),
       updated TEXT NOT NULL, PRIMARY KEY (account_id, work)
     );
+    CREATE TABLE IF NOT EXISTS reader_rankings (
+      account_id INTEGER NOT NULL REFERENCES reader_accounts(id) ON DELETE CASCADE,
+      work TEXT NOT NULL, position INTEGER NOT NULL,
+      PRIMARY KEY (account_id, work)
+    );
   `);
 
   const lookupAccount = db.prepare("SELECT id, username, salt, password_hash FROM reader_accounts WHERE username = ?");
@@ -42,6 +47,14 @@ export function createAccounts(db, { workIds, json, problem, readPayload }) {
     WHERE reader_marks.status != excluded.status
   `);
   const deleteMark = db.prepare("DELETE FROM reader_marks WHERE account_id = ? AND work = ?");
+  const listRanking = db.prepare("SELECT work, position FROM reader_rankings WHERE account_id = ? ORDER BY position, work");
+  const addRank = db.prepare(`
+    INSERT INTO reader_rankings(account_id, work, position)
+    SELECT ?, ?, COALESCE(MAX(position), 0) + 1 FROM reader_rankings WHERE account_id = ?
+    ON CONFLICT(account_id, work) DO NOTHING
+  `);
+  const deleteRank = db.prepare("DELETE FROM reader_rankings WHERE account_id = ? AND work = ?");
+  const setRank = db.prepare("UPDATE reader_rankings SET position = ? WHERE account_id = ? AND work = ?");
   const attempts = new Map();
 
   function setSessionCookie(req, res, token, maxAge) {
@@ -59,8 +72,29 @@ export function createAccounts(db, { workIds, json, problem, readPayload }) {
 
   function snapshot(account) {
     return account
-      ? { user: { username: account.username }, marks: listMarks.all(account.id).filter(({ work }) => workIds.has(work)) }
-      : { user: null, marks: [] };
+      ? {
+          user: { username: account.username },
+          marks: listMarks.all(account.id).filter(({ work }) => workIds.has(work)),
+          ranking: listRanking.all(account.id).map(({ work }) => work).filter((work) => workIds.has(work)),
+        }
+      : { user: null, marks: [], ranking: [] };
+  }
+
+  function moveRank(accountId, work, direction) {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const entries = listRanking.all(accountId).filter((entry) => workIds.has(entry.work));
+      const index = entries.findIndex((entry) => entry.work === work);
+      const neighbor = entries[index + direction];
+      if (index >= 0 && neighbor) {
+        setRank.run(neighbor.position, accountId, work);
+        setRank.run(entries[index].position, accountId, neighbor.work);
+      }
+      db.exec("COMMIT");
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
   }
 
   function digestFor(req) {
@@ -81,7 +115,7 @@ export function createAccounts(db, { workIds, json, problem, readPayload }) {
       return json(res, 200, snapshot(account));
     }
 
-    const action = path.match(/^\/api\/account\/(register|login|logout|marks)$/)?.[1];
+    const action = path.match(/^\/api\/account\/(register|login|logout|marks|ranking)$/)?.[1];
     if (!action) throw problem(404, "找不到页面。");
     if (req.method !== "POST") throw problem(405, "这个地址不接受该请求。");
     const body = await readPayload(req);
@@ -99,6 +133,16 @@ export function createAccounts(db, { workIds, json, problem, readPayload }) {
       else saveMark.run(account.id, body.work, body.status, new Date().toISOString());
       return json(res, 200, snapshot(account));
     }
+    if (action === "ranking") {
+      const account = sessionAccount(req);
+      if (!account) throw problem(401, "请先登录。");
+      if (!workIds.has(body.work)) throw problem(404, "找不到这部作品。");
+      if (body.action === "add") addRank.run(account.id, body.work, account.id);
+      else if (body.action === "remove") deleteRank.run(account.id, body.work);
+      else if (body.action === "up" || body.action === "down") moveRank(account.id, body.work, body.action === "up" ? -1 : 1);
+      else throw problem(400, "无法识别个人排行操作。");
+      return json(res, 200, snapshot(account));
+    }
 
     const username = typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
     const password = typeof body.password === "string" ? body.password : "";
@@ -106,6 +150,7 @@ export function createAccounts(db, { workIds, json, problem, readPayload }) {
     if (!/^[a-z0-9_]{3,24}$/.test(username)) throw problem(400, "用户名需为 3 至 24 位字母、数字或下划线。");
     if (password.length < 8 || password.length > 128) throw problem(400, "密码需为 8 至 128 个字符。");
     if (body.mark !== undefined) validateMark(body.mark);
+    if (body.rankWork !== undefined && !workIds.has(body.rankWork)) throw problem(404, "找不到这部作品。");
 
     const now = Date.now();
     for (const [address, entry] of attempts) {
@@ -137,6 +182,7 @@ export function createAccounts(db, { workIds, json, problem, readPayload }) {
       if (existingDigest) deleteSession.run(existingDigest);
       insertSession.run(sessionDigest(token), reader.id, issuedAt + sessionSeconds * 1000);
       if (body.mark) saveMark.run(reader.id, body.mark.work, body.mark.status, new Date(issuedAt).toISOString());
+      if (body.rankWork) addRank.run(reader.id, body.rankWork, reader.id);
       db.exec("COMMIT");
     } catch (error) {
       db.exec("ROLLBACK");

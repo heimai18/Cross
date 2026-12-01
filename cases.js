@@ -5,19 +5,35 @@ const caseCountries = new Map([...new Set(caseReports.map(({ country }) => count
   .map((code) => [code, regionNames.of(code)])
   .sort((a, b) => a[1].localeCompare(b[1], "zh-CN")));
 
+function caseYear(entry) {
+  return entry.date.match(/^\d{4}/)?.[0] ?? "";
+}
+
+function caseStatusOptions() {
+  return '<option value="">全部状态</option>' + Object.entries(caseStatus)
+    .map(([id, label]) => `<option value="${id}">${label}</option>`).join("");
+}
+
+function caseCountryOptions() {
+  return '<option value="">全部国家</option>' + [...caseCountries]
+    .map(([code, label]) => `<option value="${code}">${label}</option>`).join("");
+}
+
 function caseFilterState(params) {
   const status = params.get("status");
   const country = params.get("country")?.toUpperCase();
+  const year = params.get("year");
   return {
     status: Object.hasOwn(caseStatus, status) ? status : "",
     country: caseCountries.has(country) ? country : "",
+    year: caseYears.includes(year) ? year : "",
     q: (params.get("q") || "").slice(0, 120),
   };
 }
 
 function caseListHref(filters) {
   const params = new URLSearchParams();
-  for (const key of ["status", "country", "q"]) {
+  for (const key of ["status", "country", "year", "q"]) {
     if (filters[key]) params.set(key, filters[key]);
   }
   return "#/cases" + (params.size ? "?" + params : "");
@@ -29,45 +45,53 @@ function caseMatchesQuery(entry, query) {
 }
 
 function caseCard(entry, details = "", href = `#/cases/${entry.id}`) {
-  return `<li><a class="feature-card" href="${href}">
-    <span class="work-meta">${caseStatus[entry.status]} · ${entry.date} · ${entry.place}</span>
-    <h3>${entry.title}</h3><p>${entry.summary}</p>${details}
+  return `<li><a class="feature-card discovery-card" href="${href}">
+    <div class="discovery-card-heading">
+      <h3>${entry.title}</h3><span class="discovery-badge">${caseStatus[entry.status]}</span>
+      <span class="discovery-open" aria-hidden="true">↗</span>
+    </div>
+    <p class="discovery-summary">${entry.summary}</p>
+    <div class="work-meta discovery-meta"><p>${entry.date} · ${entry.place}</p>${details}</div>
   </a></li>`;
 }
 
 function casesPage() {
   return `<section class="chapter cases-page">
-    <h1>真实案件</h1>
-    ${archiveRoomLinks("cases")}
-    <p class="page-intro">从公开记录回看案情、时间线与仍在等待证据的问题。</p>
-    <form class="filter-form discussion-filters" role="search" aria-label="筛选案件">
-      <label class="search-field">搜索案件<input name="q" type="search" placeholder="搜案名、地点或关键词" maxlength="120"></label>
-      <label>案件状态<select name="status"><option value="">全部</option>${Object.entries(caseStatus).map(([id, label]) =>
-        `<option value="${id}">${label}</option>`).join("")}</select></label>
-      <label>国家<select name="country"><option value="">全部国家</option>${[...caseCountries].map(([code, label]) =>
-        `<option value="${code}">${label}</option>`).join("")}</select></label>
-    </form>
+    ${archiveRoomPanel("cases", `<form class="filter-form archive-room-filters" role="search" aria-label="筛选案件">
+      <input name="q" type="search" aria-label="搜索案件" placeholder="搜案名、地点或关键词" maxlength="120">
+      <div class="archive-case-fields">
+        <label>案件状态<select name="status">${caseStatusOptions()}</select></label>
+        <label>国家<select name="country">${caseCountryOptions()}</select></label>
+        ${filterToggle("case-filters")}
+      </div>
+      <div class="catalog-fields" id="case-filters" hidden>
+        <label>年份<select name="year">${yearOptions(caseYears)}</select></label>
+      </div>
+    </form>`)}
     <p class="result-count" role="status"></p><div data-case-results></div>
   </section>`;
 }
 
-function connectCaseCatalog(page, initialFilters, onFiltersChanged) {
+function connectCaseCatalog(page, initialFilters) {
   const form = page.querySelector("form");
   const count = page.querySelector("[role=status]");
   const output = page.querySelector("[data-case-results]");
+  const advanced = connectFilterToggle(form, ["status", "country", "year"]);
   for (const [key, value] of Object.entries(initialFilters)) form.elements.namedItem(key).value = value;
+  if (initialFilters.year) advanced.open(true);
   function paint(writeAddress) {
-    const { q, status, country } = form.elements;
+    const { q, status, country, year } = form.elements;
+    advanced.update();
     const query = q.value.trim().toLowerCase();
     const matches = caseReports.filter((entry) => (!status.value || entry.status === status.value) &&
-      (!country.value || entry.country === country.value) && caseMatchesQuery(entry, query));
+      (!country.value || entry.country === country.value) && (!year.value || caseYear(entry) === year.value) &&
+      caseMatchesQuery(entry, query));
     count.textContent = `找到 ${matches.length} 个案件`;
     output.innerHTML = matches.length ? `<ul class="feature-grid">${matches.map((entry) => caseCard(entry)).join("")}</ul>`
       : '<p class="empty-state">没有符合条件的案件。</p>';
     if (writeAddress) {
-      const filters = { status: status.value, country: country.value, q: q.value };
+      const filters = { status: status.value, country: country.value, year: year.value, q: q.value };
       history.replaceState(null, "", caseListHref(filters));
-      onFiltersChanged(filters);
     }
   }
   form.addEventListener("submit", (event) => event.preventDefault());

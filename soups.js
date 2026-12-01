@@ -12,33 +12,131 @@ function soupAuthLink(path) {
 
 function soupPage(id, editor) {
   const title = editor ? "创作海龟汤" : id ? "海龟汤题目" : "海龟汤";
+  const from = new URLSearchParams(location.hash.split("?", 2)[1]).get("from");
+  const back = /^#\/soups(?:\?[^#]*)?$/.test(from ?? "") ? from : "#/soups";
   return `<section class="chapter soup-page">
-    ${id || editor ? '<a class="back-link" href="#/soups">海龟汤</a>' : ""}
-    <h1>${title}</h1>
+    ${id || editor ? `<a class="back-link" href="${escapeHtml(back)}">海龟汤</a>` : ""}
+    ${id || editor ? `<h1>${title}</h1>` : `<header class="page-panel"><h1>${title}</h1><div data-soup-toolbar></div></header>`}
     <div data-soup-content><p role="status">正在读取海龟汤…</p></div>
   </section>`;
 }
 
-function soupCard(puzzle) {
-  const tags = [soupLevels[puzzle.difficulty], puzzle.minutes ? `约 ${puzzle.minutes} 分钟` : soupStatus[puzzle.status]];
-  return `<li><a class="feature-card" href="#/soups/${puzzle.id}">
-    <span class="work-meta">${tags.filter(Boolean).join(" · ")}</span>
-    <h3>${escapeHtml(puzzle.title)}</h3>
-    <p>${escapeHtml(puzzle.premise)}</p>
-  </a></li>`;
+function soupCard(puzzle, from) {
+  const href = `#/soups/${encodeURIComponent(puzzle.id)}?${new URLSearchParams({ from })}`;
+  const credit = puzzle.source ? `来源：${puzzle.source}` : `作者：${puzzle.author || "未署名"}`;
+  return `<li><article class="feature-card discovery-card">
+    <div class="discovery-card-heading">
+      <h3><a href="${href}">${escapeHtml(puzzle.title)}</a></h3>
+      <span class="discovery-badge" data-difficulty="${puzzle.difficulty}">${soupLevels[puzzle.difficulty]}</span>
+      <a class="discovery-open" href="${href}" aria-label="查看题目《${escapeHtml(puzzle.title)}》"><span aria-hidden="true">↗</span></a>
+    </div>
+    <p class="discovery-summary">${escapeHtml(puzzle.premise)}</p>
+    ${puzzle.tags?.length ? `<ul class="discovery-tags" aria-label="题目标签">${puzzle.tags.map((tag) => `<li>
+      <button type="button" data-soup-tag="${escapeHtml(tag)}">#${escapeHtml(tag)}</button></li>`).join("")}</ul>` : ""}
+    <div class="work-meta discovery-meta"><p>${escapeHtml(credit)}</p><p>暂无评分</p></div>
+  </article></li>`;
 }
 
 function showSoupCatalog(content, { featured, published, drafts, signedIn }) {
-  content.innerHTML = `<div class="section-heading feature-lede">
+  const items = [...featured, ...published].sort((a, b) => (b.publishedAt ?? "").localeCompare(a.publishedAt ?? ""));
+  const series = [...new Set(items.map((puzzle) => puzzle.series).filter(Boolean))];
+  const tagCounts = new Map();
+  for (const puzzle of items) {
+    for (const tag of puzzle.tags ?? []) tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
+  }
+  const tags = [...tagCounts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "zh-CN"));
+  const radio = (name, value, label, count) => `<label>
+    <input class="visually-hidden" type="radio" name="${name}" value="${escapeHtml(value)}"${value === "" ? " checked" : ""}>
+    <span>${escapeHtml(label)}${count === undefined ? "" : ` <small>${count}</small>`}</span>
+  </label>`;
+  const toolbar = content.parentElement.querySelector("[data-soup-toolbar]");
+  toolbar.innerHTML = `<div class="section-heading feature-lede">
     <p class="page-intro">读汤面，从几个看似矛盾的细节推回整个故事。</p>
     <a class="button button-primary" href="${signedIn ? "#/soups/new" : soupAuthLink("soups/new")}">创作题目</a>
   </div>
-  <section class="detail-section"><h2>精选原创</h2><ul class="feature-grid">${featured.map(soupCard).join("")}</ul></section>
-  ${drafts.length ? `<section class="detail-section"><h2>我的草稿</h2><ul class="soup-drafts">${drafts.map((draft) =>
+  <form class="filter-form soup-discovery" role="search" aria-label="检索海龟汤">
+    <div class="soup-toolbar">
+      <input type="search" name="q" aria-label="搜索谜题、作者" placeholder="搜索谜题、作者…" maxlength="120">
+      <select name="series" aria-label="专题系列"><option value="">专题系列</option>
+        ${series.map((name) => `<option>${escapeHtml(name)}</option>`).join("")}</select>
+      <fieldset class="discovery-options"><legend class="visually-hidden">榜单</legend>
+        ${radio("order", "popular", "热门")}${radio("order", "", "最新")}
+      </fieldset>
+      <select name="sort" aria-label="排序">
+        <option value="">排序</option><option value="easier">难度从低到高</option>
+        <option value="harder">难度从高到低</option><option value="title">按题名</option>
+      </select>
+      ${filterToggle("soup-filters")}
+    </div>
+    <div class="soup-filters" id="soup-filters" hidden>
+      <label>年份<select name="year">${yearOptions(distinctYears(items.map((item) => item.publishedAt?.slice(0, 4))))}</select></label>
+      <fieldset class="discovery-options"><legend>难度</legend>
+        ${radio("difficulty", "", "所有难度")}
+        ${Object.entries(soupLevels).map(([key, label]) => radio("difficulty", key, label)).join("")}
+      </fieldset>
+      <fieldset class="discovery-options"><legend>标签</legend>
+        ${radio("tag", "", "全部标签")}
+        ${tags.map(([label, count]) => radio("tag", label, label, count)).join("")}
+      </fieldset>
+    </div>
+  </form>`;
+  content.innerHTML = `${drafts.length ? `<section class="detail-section"><h2>我的草稿</h2><ul class="soup-drafts">${drafts.map((draft) =>
     `<li><a class="text-link" href="#/soups/${draft.id}/edit">${escapeHtml(draft.title || "未命名题目")}</a> <small>更新于 ${shortDate.format(new Date(draft.updated))}</small></li>`).join("")}</ul></section>` : ""}
-  <section class="detail-section"><h2>玩家创作</h2>${published.length
-    ? `<ul class="feature-grid">${published.map(soupCard).join("")}</ul>`
-    : '<p class="empty-state">还没有玩家发布题目。</p>'}</section>`;
+  <div class="soup-results-bar"><p class="result-count" role="status"></p>
+    <button class="button" type="button" data-clear-soup-filters hidden>清空条件</button>
+  </div>
+  <div data-soup-results></div>`;
+  const form = toolbar.querySelector("form");
+  const advanced = connectFilterToggle(form, ["series", "difficulty", "tag", "year"]);
+  const results = content.querySelector("[data-soup-results]");
+  const count = content.querySelector(".result-count");
+  const clear = content.querySelector("[data-clear-soup-filters]");
+  const fields = form.elements;
+  const names = ["q", "series", "order", "sort", "difficulty", "tag", "year"];
+  const params = new URLSearchParams(location.hash.split("?", 2)[1]);
+  for (const key of names) {
+    if (key === "q") fields.q.value = (params.get("q") || "").slice(0, 120);
+    else if ([...form.querySelectorAll(`[name="${key}"] option, input[name="${key}"]`)]
+      .some((option) => option.value === params.get(key))) fields[key].value = params.get(key);
+  }
+  function paint(writeAddress = true) {
+    advanced.update();
+    const state = Object.fromEntries(names.map((key) => [key, fields[key].value.trim()]));
+    const query = state.q.toLowerCase();
+    const matches = items.filter((item) => (!state.series || state.series === item.series) &&
+      (!state.difficulty || state.difficulty === item.difficulty) && (!state.tag || item.tags?.includes(state.tag)) &&
+      (!state.year || item.publishedAt?.startsWith(state.year)) &&
+      [item.title, item.author, item.source, ...(item.tags ?? [])].some((text) => text?.toLowerCase().includes(query)));
+    const rank = Object.keys(soupLevels);
+    matches.sort((a, b) => {
+      if (state.sort === "title") return a.title.localeCompare(b.title, "zh-CN");
+      const difficulty = rank.indexOf(a.difficulty) - rank.indexOf(b.difficulty);
+      if (state.sort === "easier" && difficulty) return difficulty;
+      if (state.sort === "harder" && difficulty) return -difficulty;
+      if (state.order === "popular") return (b.activity ?? 0) - (a.activity ?? 0);
+      return 0;
+    });
+    const address = new URLSearchParams(Object.entries(state).filter(([, value]) => value));
+    const from = "#/soups" + (address.size ? "?" + address : "");
+    if (writeAddress) history.replaceState(null, "", from);
+    count.textContent = `找到 ${matches.length} 道题`;
+    clear.hidden = !address.size;
+    results.innerHTML = matches.length ? `<ul class="feature-grid discovery-grid">${matches.map((item) => soupCard(item, from)).join("")}</ul>`
+      : '<p class="empty-state">没有符合条件的题目。</p>';
+  }
+  form.addEventListener("submit", (event) => event.preventDefault());
+  form.addEventListener("input", () => paint());
+  clear.addEventListener("click", () => { form.reset(); paint(); fields.q.focus(); });
+  results.addEventListener("click", (event) => {
+    const tag = event.target.closest("[data-soup-tag]")?.dataset.soupTag;
+    if (!tag) return;
+    fields.tag.value = tag;
+    advanced.open(true);
+    paint();
+    form.querySelector('input[name="tag"]:checked').focus();
+  });
+  if (fields.difficulty.value || fields.tag.value || fields.year.value) advanced.open(true);
+  paint(false);
 }
 
 function showSoupEditor(content, draft) {
@@ -49,6 +147,8 @@ function showSoupEditor(content, draft) {
       `<option value="${id}"${draft?.difficulty === id ? " selected" : ""}>${label}</option>`).join("")}</select></label>
     <label>汤面<textarea name="premise" rows="4" maxlength="1000">${escapeHtml(draft?.premise)}</textarea></label>
     <label>汤底<textarea name="solution" rows="5" maxlength="1300">${escapeHtml(draft?.solution)}</textarea></label>
+    <label>标签（选填）<input name="tags" maxlength="80" placeholder="例如：逻辑、观察"
+      value="${escapeHtml(draft?.tags?.join("、"))}"></label>
     <fieldset><legend>分级提示</legend>
       <p class="margin-note">按从轻微到直接的顺序填写，发布至少需要一条。</p>
       ${[1, 2, 3, 4].map((n) => `<label>提示 ${n}<input name="hint" maxlength="160" value="${escapeHtml(draft?.hints[n - 1])}"></label>`).join("")}
@@ -72,6 +172,7 @@ function showSoupEditor(content, draft) {
     const payload = {
       title: data.get("title"), premise: data.get("premise"), solution: data.get("solution"),
       difficulty: data.get("difficulty"), hints: data.getAll("hint"),
+      tags: data.get("tags").split(/[、，,]/).map((tag) => tag.trim()).filter(Boolean),
     };
     if (action === "preview") {
       preview.innerHTML = `<h2>题目预览</h2><h3>${escapeHtml(payload.title || "未命名题目")}</h3>
@@ -114,16 +215,17 @@ function showSoupHints(hints) {
 }
 
 function showSoupDetail(content, puzzle) {
-  const { id, difficulty, author, minutes, premise, hints } = puzzle;
+  const { id, difficulty, author, source, number, minutes, premise, hints } = puzzle;
   const heading = content.parentElement.querySelector("h1");
   heading.textContent = puzzle.title;
   document.title = `${puzzle.title} | ${archiveName}`;
   const single = puzzle.status === "single";
   content.innerHTML = `<div class="section-heading feature-lede">
-    <p class="work-meta">${[soupLevels[difficulty], author && `出题人 ${escapeHtml(author)}`, minutes && `约 ${minutes} 分钟`].filter(Boolean).join(" · ")}</p>
+    <p class="work-meta">${[number && `第 ${String(number).padStart(3, "0")} 题`, soupLevels[difficulty],
+    source && `来源 ${escapeHtml(source)}`, author && `出题人 ${escapeHtml(author)}`, minutes && `约 ${minutes} 分钟`].filter(Boolean).join(" · ")}</p>
     <button class="button" type="button" data-soup-share>复制题目链接</button>
     </div><p class="margin-note" role="status" data-share-status></p>
-    <section class="detail-section reading-width">
+    <section class="detail-section reading-width soup-premise">
       <h2>汤面</h2><p class="feature-text">${escapeHtml(premise)}</p>
     </section>
     ${showSoupHints(hints)}
@@ -232,6 +334,11 @@ function connectSoupRoom(room, initial) {
   room.addEventListener("click", (event) => {
     const button = event.target.closest("[data-room-action]");
     if (button) void update(button.dataset.roomAction, {});
+  });
+  room.addEventListener("soup-account-change", ({ detail: focusQuestion }) => {
+    void update("refresh").then(() => {
+      if (focusQuestion && !accountDialog.open) room.querySelector('[name="question"]')?.focus({ preventScroll: true });
+    });
   });
   room.addEventListener("submit", (event) => {
     event.preventDefault();

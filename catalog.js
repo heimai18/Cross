@@ -70,6 +70,7 @@ const works = [
   },
   {
     id: "orient-express",
+    coverFocus: "top",
     title: "东方快车谋杀案",
     originalTitle: "Murder on the Orient Express",
     type: "书籍",

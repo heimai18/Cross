@@ -3,10 +3,16 @@ const accountEndpoint = "/api/account";
 const mastheadGuest = document.querySelector("[data-guest-links]");
 const mastheadReader = document.querySelector("[data-reader-links]");
 const mastheadReaderName = mastheadReader.querySelector("[data-masthead-reader]");
-const mastheadLogout = mastheadReader.querySelector("[data-masthead-logout]");
-const mastheadFeedback = document.querySelector("[data-masthead-feedback]");
+const accountDialog = document.querySelector(".account-dialog");
+const accountForm = accountDialog.querySelector("form");
+const accountClose = accountDialog.querySelector(".account-close");
+const accountSwitch = accountDialog.querySelector(".account-switch");
+const accountSubmit = accountForm.querySelector('[type="submit"]');
+const accountFeedback = accountForm.querySelector('[role="status"]');
 let accountRead;
 let signingOut;
+let dialogContext;
+let authenticating = false;
 
 function readReaderAccount() {
   if (!accountRead) accountRead = communityRequest(accountEndpoint).finally(() => { accountRead = undefined; });
@@ -18,22 +24,15 @@ function paintMastheadReader(user) {
   mastheadReader.hidden = !user;
   mastheadReaderName.textContent = user?.username ?? "";
   mastheadReaderName.title = mastheadReaderName.textContent;
+  mastheadReaderName.setAttribute("aria-label", user ? `个人档案 · ${user.username}` : "个人档案");
 }
 
 function signOutReader() {
   if (signingOut) return signingOut;
   signingOut = communityRequest(accountEndpoint + "/logout", {}).then((account) => {
-    const focusMasthead = document.activeElement === mastheadLogout;
     paintMastheadReader(account.user);
-    if (main.querySelector(".reader-page")) {
-      if (location.hash === readerLink("login")) render(true);
-      else location.replace(readerLink("login"));
-      return;
-    }
-    const marks = main.querySelector("[data-work-marks]");
-    if (marks) void connectWorkMarks(marks, workIndex.get(marks.dataset.workMarks), account);
-    if (main.querySelector(".soup-page, .guestbook-page")) render(false);
-    if (focusMasthead) mastheadGuest.querySelector(".masthead-login").focus({ preventScroll: true });
+    refreshReaderViews(account);
+    main.querySelector("[data-reader-content] .button-primary")?.focus({ preventScroll: true });
   }).finally(() => { signingOut = undefined; });
   return signingOut;
 }
@@ -41,17 +40,6 @@ function signOutReader() {
 function connectMastheadAccount() {
   if (!onlineCommunity) return;
   void readReaderAccount().then(({ user }) => paintMastheadReader(user)).catch(() => {});
-  mastheadLogout.addEventListener("click", async () => {
-    mastheadFeedback.textContent = "";
-    mastheadLogout.disabled = true;
-    try {
-      await signOutReader();
-    } catch {
-      mastheadFeedback.textContent = "暂时无法退出登录，请稍后再试。";
-    } finally {
-      mastheadLogout.disabled = false;
-    }
-  });
 }
 
 function pendingMark(params) {
@@ -60,65 +48,160 @@ function pendingMark(params) {
   return workIndex.has(work) && Object.hasOwn(markLabels, status) ? { work, status } : null;
 }
 
-function readerLink(screen, mark) {
-  return "#/archive/" + screen + (mark ? "?" + new URLSearchParams({ work: mark.work, mark: mark.status }) : "");
+function readerLink(screen) { return "#/archive/" + screen; }
+
+function readerAuthOptions(hash) {
+  const [path, query] = hash.split("?", 2);
+  const screen = path === readerLink("login") ? "login" : path === readerLink("register") ? "register" : null;
+  if (!screen) return null;
+  const params = new URLSearchParams(query);
+  const mark = pendingMark(params);
+  const next = params.get("next") ?? "";
+  return { screen, mark, next: !mark && (next === "guestbook" || /^soups\/[a-z0-9-]+$/.test(next)) ? next : "" };
 }
+
+document.addEventListener("click", (event) => {
+  const link = event.target.closest("a[href]");
+  if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  const href = link.getAttribute("href");
+  if (!href.startsWith("#/archive/")) return;
+  const options = readerAuthOptions(href);
+  if (options) {
+    event.preventDefault();
+    openReaderDialog({ ...options, trigger: link });
+  }
+});
 
 function readerPage() {
   return `<section class="chapter reader-page">
-    <h1>个人档案</h1>
+    <header class="page-panel"><h1>个人档案</h1></header>
     <div data-reader-content><p class="page-intro" role="status">正在读取档案…</p></div>
   </section>`;
 }
 
-function connectReaderForm(content, screen, mark, next) {
+function setReaderDialogScreen(screen) {
+  dialogContext.screen = screen;
   const register = screen === "register";
-  const title = register ? "创建账号" : "登录";
-  const message = mark
-    ? `登录后将《${workIndex.get(mark.work).title}》标为「${markLabels[mark.status]}」。`
-    : next === "guestbook"
-      ? "登录后即可在留言区发表留言。"
-      : "登录后即可在不同设备上查看自己的想看和已看记录。";
-  const switchScreen = readerLink(register ? "login" : "register", mark) + (next ? "?" + new URLSearchParams({ next }) : "");
-  content.innerHTML = `<p class="page-intro">${message}</p>
-    <form class="reader-form" aria-label="${title}">
-      <h2>${title}</h2>
-      <label>用户名<input name="username" autocomplete="username" spellcheck="false" autocapitalize="none"
-        maxlength="24" minlength="3" pattern="[A-Za-z0-9_]{3,24}" required></label>
-      ${register ? '<p class="margin-note">使用 3 至 24 位字母、数字或下划线。</p>' : ""}
-      <label>密码<input type="password" name="password" autocomplete="${register ? "new-password" : "current-password"}"
-        maxlength="128" minlength="8" required></label>
-      ${register ? '<p class="margin-note">使用 8 至 128 个字符。</p>' : ""}
-      <div class="reader-actions">
-        <button class="button button-primary" type="submit">${title}</button>
-        <a class="text-link" href="${switchScreen}">${register ? "已有账号，去登录" : "创建账号"}</a>
-      </div>
-      <p class="margin-note" role="status"></p>
-    </form>`;
+  accountDialog.querySelector("h2").textContent = accountSubmit.textContent = register ? "创建账号" : "登录";
+  accountSwitch.textContent = register ? "已有账号，去登录" : "还没有账号，去注册";
+  accountForm.elements.password.autocomplete = register ? "new-password" : "current-password";
+  accountForm.elements.password.value = "";
+  accountForm.querySelectorAll("[data-register-hint]").forEach((hint) => { hint.hidden = !register; });
+  accountFeedback.textContent = "";
+}
 
-  const form = content.querySelector("form");
-  const submit = form.querySelector("button");
-  const feedback = form.querySelector("[role=status]");
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    if (submit.disabled) return;
-    const values = new FormData(form);
-    const body = { username: values.get("username"), password: values.get("password") };
-    if (mark) body.mark = mark;
-    submit.disabled = true;
-    feedback.textContent = register ? "正在创建账号…" : "正在登录…";
-    try {
-      const account = await communityRequest(accountEndpoint + (register ? "/register" : "/login"), body);
-      paintMastheadReader(account.user);
-      if (!content.isConnected) return;
-      const destination = mark ? `#/works/${mark.work}` : next ? `#/${next}` : "#/archive";
-      if (location.hash === destination) render(true);
-      else location.replace(destination);
-    } catch (error) {
-      feedback.textContent = error.message;
-      submit.disabled = false;
+function openReaderDialog({
+  screen = "login", trigger = document.activeElement, mark = null, next = "", rankWork = "", personalRanking = false,
+} = {}) {
+  if (accountDialog.open || authenticating) return;
+  accountForm.reset();
+  dialogContext = { trigger, mark, next, rankWork, hash: location.hash };
+  const note = accountDialog.querySelector("#account-dialog-note");
+  note.textContent = "登录后可管理个人档案，参与网站交流。";
+  if (mark) note.textContent = `登录后将《${workIndex.get(mark.work).title}》标为「${markLabels[mark.status]}」。`;
+  else if (rankWork) note.textContent = `登录后将《${workIndex.get(rankWork).title}》加入个人排行。`;
+  else if (personalRanking) note.textContent = "登录后可建立并查看自己的排行。";
+  else if (next === "guestbook") note.textContent = "登录后可在留言室发表留言。";
+  else if (next.startsWith("soups/")) note.textContent = "登录后可继续海龟汤操作。";
+  setReaderDialogScreen(screen);
+  accountSubmit.disabled = !onlineCommunity;
+  if (!onlineCommunity) accountFeedback.textContent = "请通过「打开网站.cmd」启动 Cross 后使用账号。";
+  accountDialog.showModal();
+}
+
+accountClose.addEventListener("click", () => accountDialog.close());
+accountSwitch.addEventListener("click", () => {
+  setReaderDialogScreen(dialogContext.screen === "login" ? "register" : "login");
+  if (!onlineCommunity) accountFeedback.textContent = "请通过「打开网站.cmd」启动 Cross 后使用账号。";
+  accountForm.elements.username.focus();
+});
+accountDialog.addEventListener("keydown", (event) => {
+  if (event.key !== "Tab") return;
+  const last = accountSwitch.disabled ? accountForm.elements.password : accountSwitch;
+  const boundary = event.shiftKey ? accountClose : last;
+  if (document.activeElement !== boundary) return;
+  event.preventDefault();
+  (event.shiftKey ? last : accountClose).focus();
+});
+accountDialog.addEventListener("close", () => {
+  if (accountDialog.open) return;
+  const { trigger, hash, mark, rankWork } = dialogContext;
+  accountForm.reset();
+  if (location.hash !== hash) return;
+  if (trigger?.getClientRects().length) trigger.focus({ preventScroll: true });
+  else if (mastheadGuest.contains(trigger)) mastheadReaderName.focus({ preventScroll: true });
+  else {
+    const updatedMark = mark && main.querySelector(`[data-mark="${mark.status}"]`);
+    const updatedRank = rankWork && main.querySelector("[data-work-rank]");
+    if (updatedMark || updatedRank) (updatedMark || updatedRank).focus({ preventScroll: true });
+    else if (!main.contains(document.activeElement)) main.focus({ preventScroll: true });
+  }
+});
+accountForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (accountSubmit.disabled) return;
+  const { screen, mark, next, hash, rankWork } = dialogContext;
+  const values = new FormData(accountForm);
+  const body = { username: values.get("username"), password: values.get("password") };
+  if (mark) body.mark = mark;
+  if (rankWork) body.rankWork = rankWork;
+  authenticating = accountSubmit.disabled = accountSwitch.disabled = true;
+  accountFeedback.textContent = screen === "register" ? "正在创建账号…" : "正在登录…";
+  try {
+    const account = await communityRequest(accountEndpoint + "/" + screen, body);
+    const continueAction = accountDialog.open && location.hash === hash;
+    paintMastheadReader(account.user);
+    if (accountDialog.open) accountDialog.close();
+    const path = location.hash.slice(2).split("?")[0];
+    if (continueAction && next && next !== path) location.hash = "#/" + next;
+    else {
+      refreshReaderViews(account, continueAction ? next : "");
+      if (continueAction && mark && path === "works/" + mark.work) {
+        const status = main.querySelector("[data-work-marks] [role=status]");
+        if (status) status.textContent = `已标为「${markLabels[mark.status]}」。`;
+      }
+      if (continueAction && rankWork && path === "works/" + rankWork) {
+        main.querySelector("[data-work-rank]")?.focus({ preventScroll: true });
+        const status = main.querySelector("[data-work-marks] [role=status]");
+        if (status) status.textContent = "已加入个人排行。";
+      }
     }
+  } catch (error) {
+    accountFeedback.textContent = error.message;
+  } finally {
+    authenticating = accountSubmit.disabled = accountSwitch.disabled = false;
+  }
+});
+
+function showReaderGate(content) {
+  content.innerHTML = `<p class="page-intro">登录后可查看自己的想看和已看记录。</p>
+    <div class="reader-actions">
+      <a class="button button-primary" href="${readerLink("login")}">登录</a>
+      <a class="button" href="${readerLink("register")}">注册</a>
+    </div>`;
+}
+
+function refreshReaderViews(account, next = "") {
+  const reader = main.querySelector("[data-reader-content]");
+  if (reader) {
+    if (account.user) connectReaderArchive(reader, account);
+    else showReaderGate(reader);
+  }
+  const marks = main.querySelector("[data-work-marks]");
+  if (marks) void connectWorkMarks(marks, workIndex.get(marks.dataset.workMarks), account);
+  const rankings = main.querySelector(".rankings-page");
+  if (rankings) rankings.dispatchEvent(new CustomEvent("reader-account-change", { detail: account }));
+  const guestbook = main.querySelector(".guestbook-page");
+  if (guestbook) void connectGuestbook(guestbook, Boolean(account.user)).then(() => {
+    if (next === "guestbook" && !accountDialog.open) guestbook.querySelector("[name=body]")?.focus({ preventScroll: true });
   });
+  const soup = main.querySelector(".soup-page");
+  const room = soup?.querySelector("[data-soup-room]");
+  if (room) room.dispatchEvent(new CustomEvent("soup-account-change", { detail: Boolean(next) }));
+  else if (soup && !soup.querySelector("[data-soup-solution]")) {
+    const [, id, extra] = location.hash.slice(2).split("?")[0].split("/");
+    void connectSoupPage(soup, id, extra);
+  }
 }
 
 function connectReaderArchive(content, account) {
@@ -180,7 +263,9 @@ function connectReaderArchive(content, account) {
     } catch (error) {
       if (error.status === 401) {
         paintMastheadReader(null);
-        return connectReaderForm(content, "login", null);
+        button.disabled = false;
+        openReaderDialog({ trigger: button });
+        return;
       }
       status.textContent = error.message;
       button.disabled = false;
@@ -201,7 +286,7 @@ function connectReaderArchive(content, account) {
   paint();
 }
 
-async function connectReaderPage(page, screen, params) {
+async function connectReaderPage(page) {
   const content = page.querySelector("[data-reader-content]");
   if (!onlineCommunity) {
     content.textContent = "请通过「打开网站.cmd」启动 Cross，再登录使用个人档案。";
@@ -211,12 +296,7 @@ async function connectReaderPage(page, screen, params) {
     const account = await readReaderAccount();
     if (!page.isConnected) return;
     if (account.user) connectReaderArchive(content, account);
-    else {
-      const mark = pendingMark(params);
-      const next = params.get("next");
-      const validNext = next === "guestbook" || /^soups\/[a-z0-9-]+$/.test(next ?? "");
-      connectReaderForm(content, screen, mark, !mark && validNext ? next : undefined);
-    }
+    else showReaderGate(content);
   } catch {
     content.textContent = "暂时无法读取个人档案，请刷新重试。";
   }
@@ -230,10 +310,13 @@ async function connectWorkMarks(container, work, knownAccount) {
   container.innerHTML = `<div class="reader-actions" role="group" aria-label="标记作品">
       <button class="button" type="button" data-mark="want" aria-pressed="false" disabled>加入想看</button>
       <button class="button" type="button" data-mark="seen" aria-pressed="false" disabled>标为已看</button>
+      <button class="button" type="button" data-work-rank disabled>加入个人排行</button>
     </div>
     <p class="margin-note" role="status"></p>`;
   const status = container.querySelector("[role=status]");
   const buttons = [...container.querySelectorAll("[data-mark]")];
+  const rankButton = container.querySelector("[data-work-rank]");
+  const controls = [...buttons, rankButton];
   let account;
   let current;
   function paint() {
@@ -244,6 +327,8 @@ async function connectWorkMarks(container, work, knownAccount) {
       button.textContent = active ? markLabels[current] + " · 取消标记" : button.dataset.mark === "want" ? "加入想看" : "标为已看";
       button.disabled = false;
     }
+    rankButton.textContent = account.ranking?.includes(work.id) ? "查看个人排行" : "加入个人排行";
+    rankButton.disabled = false;
   }
 
   try {
@@ -258,11 +343,11 @@ async function connectWorkMarks(container, work, knownAccount) {
     button.addEventListener("click", async () => {
       const intended = { work: work.id, status: button.dataset.mark };
       if (!account.user) {
-        location.hash = readerLink("login", intended);
+        openReaderDialog({ trigger: button, mark: intended });
         return;
       }
       const next = current === intended.status ? null : intended.status;
-      buttons.forEach((item) => { item.disabled = true; });
+      controls.forEach((item) => { item.disabled = true; });
       try {
         account = await communityRequest(accountEndpoint + "/marks", { ...intended, status: next });
         if (!button.isConnected) return;
@@ -273,7 +358,9 @@ async function connectWorkMarks(container, work, knownAccount) {
         if (!button.isConnected) return;
         if (error.status === 401) {
           paintMastheadReader(null);
-          location.hash = readerLink("login", next ? intended : null);
+          account = { user: null, marks: [], ranking: [] };
+          paint();
+          openReaderDialog({ trigger: button, mark: next ? intended : null });
           return;
         }
         status.textContent = error.message;
@@ -282,4 +369,30 @@ async function connectWorkMarks(container, work, knownAccount) {
       }
     });
   }
+  rankButton.addEventListener("click", async () => {
+    const workId = work.id;
+    if (!account.user) {
+      openReaderDialog({ trigger: rankButton, rankWork: workId });
+      return;
+    }
+    if (account.ranking?.includes(workId)) {
+      location.hash = "#/rankings?mode=personal";
+      return;
+    }
+    controls.forEach((item) => { item.disabled = true; });
+    try {
+      account = await communityRequest(accountEndpoint + "/ranking", { action: "add", work: workId });
+      if (!container.isConnected) return;
+      status.textContent = "已加入个人排行。";
+    } catch (error) {
+      if (!container.isConnected) return;
+      if (error.status === 401) {
+        paintMastheadReader(null);
+        account = { user: null, marks: [], ranking: [] };
+        openReaderDialog({ trigger: rankButton, rankWork: workId });
+      } else status.textContent = error.message;
+    } finally {
+      if (container.isConnected) paint();
+    }
+  });
 }

@@ -7,26 +7,17 @@ const workIndex = new Map(works.map((work) => [work.id, work]));
 const workTopics = [...new Set(works.flatMap((work) => work.tags))].sort((a, b) => a.localeCompare(b, "zh-CN"));
 const workCountries = new Map([...new Set(works.map(({ country }) => country).filter(Boolean))]
   .map((code) => [code, regionNames.of(code)]).sort((a, b) => a[1].localeCompare(b[1], "zh-CN")));
-const catalogFields = { query: "q", type: "type", country: "country", genre: "genre", tag: "tag" };
+const catalogFields = { query: "q", type: "type", country: "country", genre: "genre", tag: "tag", year: "year" };
 const catalogMedia = { "": "全部", "书籍": "小说", "电影": "电影", "剧集": "剧集" };
+const workYears = distinctYears(works.map((work) => work.year));
+const caseYears = distinctYears(caseReports.map(caseYear));
 const catalogPageSize = 12;
-const narrowCatalog = matchMedia("(max-width: 52rem)");
-narrowCatalog.addEventListener("change", ({ matches }) => {
-  const advanced = main.querySelector(".catalog-advanced");
-  if (advanced) advanced.open = !matches;
-});
-const directory = document.querySelector("#archive-directory");
-const directoryButton = document.querySelector(".directory-toggle");
-directory.innerHTML = archiveDirectory();
-const artworkDirectoryLinks = directory.querySelectorAll('[aria-labelledby="directory-artworks"] a');
-const allCasesDirectoryLink = directory.querySelector("#directory-cases a");
-const caseDirectoryLinks = directory.querySelectorAll("[data-case-filter]");
 const masthead = document.querySelector(".masthead");
 const homeBrand = masthead.querySelector(".brand-lockup");
 const searchForm = document.querySelector("#site-search");
 const siteQuery = searchForm.elements.query;
 const searchToggle = masthead.querySelector(".search-toggle");
-let disconnectCrosshair;
+let disconnectArchiveHome;
 
 function measureMasthead() {
   document.documentElement.style.setProperty("--masthead-height", `${masthead.offsetHeight}px`);
@@ -42,10 +33,7 @@ function setSearchOpen(open) {
 searchToggle.addEventListener("click", () => {
   const open = searchToggle.getAttribute("aria-expanded") === "false";
   setSearchOpen(open);
-  if (open) {
-    directoryButton.setAttribute("aria-expanded", "false");
-    siteQuery.focus();
-  }
+  if (open) siteQuery.focus();
 });
 searchForm.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -72,50 +60,6 @@ for (const link of [homeBrand, masthead.querySelector('[data-section="home"]')])
     render(true);
   });
 }
-directoryButton.addEventListener("click", () => {
-  const expanded = directoryButton.getAttribute("aria-expanded") === "true";
-  directoryButton.setAttribute("aria-expanded", String(!expanded));
-  if (!expanded) setSearchOpen(false);
-});
-directory.parentElement.addEventListener("keydown", (event) => {
-  if (event.key !== "Escape" || directoryButton.getAttribute("aria-expanded") !== "true") return;
-  directoryButton.setAttribute("aria-expanded", "false");
-  directoryButton.focus();
-});
-directory.addEventListener("click", (event) => {
-  if (event.target.closest("a")?.hash !== location.hash || directoryButton.getAttribute("aria-expanded") !== "true") return;
-  directoryButton.setAttribute("aria-expanded", "false");
-  directoryButton.focus();
-});
-
-function markDirectoryLink(link, current) {
-  if (current) link.setAttribute("aria-current", current);
-  else link.removeAttribute("aria-current");
-}
-
-function updateArtworkDirectory(path, directoryPath, activeFilters) {
-  const highlighted = new Set([directoryPath]);
-  if (activeFilters?.genre) highlighted.add("genres/" + activeFilters.genre);
-  if (path === "works" && activeFilters?.type) {
-    const shelf = Object.keys(shelves).find((key) => shelves[key].type === activeFilters.type);
-    if (shelf) highlighted.add("shelf/" + shelf);
-  }
-  for (const link of artworkDirectoryLinks) {
-    const target = link.hash.slice(2);
-    markDirectoryLink(link, highlighted.has(target) ? (target === path ? "page" : "location") : null);
-  }
-}
-
-function updateCaseDirectory(filters) {
-  const isUnfiltered = filters && !filters.status && !filters.country && !filters.q;
-  markDirectoryLink(allCasesDirectoryLink, isUnfiltered ? "page" : null);
-  for (const link of caseDirectoryLinks) {
-    const { caseFilter, filterValue } = link.dataset;
-    link.href = caseListHref({ ...filters, [caseFilter]: filterValue });
-    markDirectoryLink(link, filters?.[caseFilter] === filterValue ? "location" : null);
-  }
-}
-
 const reduceReadingMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const entryObserver = typeof IntersectionObserver === "function" ? new IntersectionObserver((entries, observer) => {
   for (const entry of entries) {
@@ -167,6 +111,50 @@ function genreOptions() {
     ${genres.map(({ id, name }) => `<option value="${id}">${name}</option>`).join("")}`;
 }
 
+function distinctYears(values) {
+  return [...new Set(values.map(String).filter((value) => /^\d{4}$/.test(value)))].sort((a, b) => b.localeCompare(a));
+}
+
+function yearOptions(years) {
+  return '<option value="">全部年份</option>' + years.map((year) => `<option value="${year}">${year} 年</option>`).join("");
+}
+
+function filterToggle(id) {
+  return `<button class="button filter-toggle" type="button" aria-expanded="false" aria-controls="${id}">
+    <span class="filter-funnel" aria-hidden="true"></span>筛选<span class="filter-total" hidden></span>
+    <span class="filter-arrow" aria-hidden="true"></span>
+  </button>`;
+}
+
+function connectFilterToggle(form, names) {
+  const button = form.querySelector(".filter-toggle");
+  const fields = document.getElementById(button.getAttribute("aria-controls"));
+  const total = button.querySelector(".filter-total");
+  function open(expanded) {
+    fields.hidden = !expanded;
+    button.setAttribute("aria-expanded", String(expanded));
+  }
+  function update() {
+    const selected = names.filter((name) => {
+      const field = form.elements.namedItem(name);
+      if (!field || field.matches?.(":disabled")) return false;
+      if (field.tagName === "SELECT") field.classList.toggle("filter-selected", Boolean(field.value));
+      return Boolean(field.value);
+    });
+    total.textContent = selected.length;
+    total.hidden = !selected.length;
+    button.classList.toggle("has-filters", Boolean(selected.length));
+  }
+  button.addEventListener("click", () => open(fields.hidden));
+  return { open, update };
+}
+
+function catalogMediaChoices() {
+  return `<fieldset class="catalog-media"><legend class="visually-hidden">媒介</legend>
+    ${Object.entries(catalogMedia).map(([type, label]) => `<label><input class="visually-hidden" type="radio" name="type" value="${type}" ${type ? "" : "checked"}><span>${label}</span></label>`).join("")}
+  </fieldset>`;
+}
+
 function workMatchesQuery(work, query) {
   const isbn = query.replace(/[\s-]/g, "");
   if (isbn && work.isbn?.replace(/-/g, "").toLowerCase().includes(isbn)) return true;
@@ -214,28 +202,35 @@ function workList(items) {
 function catalogWorkCard(work, back) {
   const href = workDetailHref(work.id, back);
   const original = work.originalTitle !== work.title ? work.originalTitle : "";
-  const meta = [work.creator, work.year, work.season].filter(Boolean).join(" · ");
+  const subtitle = [work.season, original].filter(Boolean).join(" · ");
   return `
     <li class="work-card catalog-card">
-      <a class="catalog-cover" href="${href}" aria-label="${work.type}《${work.title}》封面，查看详情">
+      <a class="catalog-cover" href="${href}" aria-label="${work.type}《${work.title}》封面，查看详情"${work.coverFocus === "top" ? ' data-cover-focus="top"' : ""}>
         ${artwork(work, true)}
         <span class="catalog-bookmark" aria-hidden="true">${work.type}</span>
       </a>
       <div class="work-card-copy">
-        <h3><a class="catalog-title" href="${href}">${work.title}</a></h3>
-        ${original ? `<p class="work-meta catalog-original">${original}</p>` : ""}
-        <p class="work-meta">${meta}</p>
+        <h3><a class="catalog-title" href="${href}" title="${escapeHtml(work.title)}">${work.title}</a></h3>
+        <p class="work-meta catalog-credit">
+          <span title="${escapeHtml(work.creator)}">${escapeHtml(work.creator)}</span>
+          ${work.year ? `<span>· ${escapeHtml(work.year)}</span>` : ""}
+        </p>
+        ${subtitle ? `<p class="work-meta catalog-subtitle" title="${escapeHtml(subtitle)}">${escapeHtml(subtitle)}</p>` : ""}
         ${workTags(work, 2)}
         <p class="catalog-rating">${doubanScore(work)}</p>
       </div>
     </li>`;
 }
 
-function archiveRoomLinks(active) {
-  return `<nav class="archive-room-links" aria-label="档案室分类">
-    <a href="#/works"${active === "works" ? ' aria-current="location"' : ""}>${worksLabel}</a>
-    <a href="#/cases"${active === "cases" ? ' aria-current="location"' : ""}>真实案件</a>
-  </nav>`;
+function archiveRoomPanel(active, filters) {
+  return `<header class="page-panel archive-room-panel">
+    <h1>档案室</h1>
+    <nav class="archive-room-links" aria-label="档案室分类">
+      <a href="#/works"${active === "works" ? ' aria-current="location"' : ""}>${worksLabel}</a>
+      <a href="#/cases"${active === "cases" ? ' aria-current="location"' : ""}>真实案件</a>
+    </nav>
+    ${filters}
+  </header>`;
 }
 
 function genreList() {
@@ -292,21 +287,16 @@ function genrePage(genre) {
     </article>`;
 }
 
-function worksPage(title = worksLabel, shelfType = "") {
+function worksPage() {
   return `
     <section class="chapter catalog-page">
-      <h1>${title}</h1>
-      ${archiveRoomLinks("works")}
-      <form class="filter-form catalog-filters" role="search" aria-label="筛选作品">
-        <label class="search-field">关键词
-          <input name="query" type="search" placeholder="搜作品名、创作者、主演或系列" maxlength="120">
-        </label>
-        ${shelfType ? "" : `<fieldset class="catalog-media"><legend class="visually-hidden">媒介</legend>
-          ${Object.entries(catalogMedia).map(([type, label]) => `<label><input class="visually-hidden" type="radio" name="type" value="${type}" ${type ? "" : "checked"}><span>${label}</span></label>`).join("")}
-        </fieldset>`}
-        <details class="catalog-advanced" ${narrowCatalog.matches ? "" : "open"}>
-          <summary>筛选</summary>
-          <div class="catalog-fields">
+      ${archiveRoomPanel("works", `<form class="filter-form archive-room-filters catalog-filters" role="search" aria-label="筛选作品">
+        <input aria-label="搜索作品" name="query" type="search" placeholder="搜作品名、创作者、主演或系列" maxlength="120">
+        <div class="catalog-toolbar">
+          ${catalogMediaChoices()}
+          ${filterToggle("catalog-fields")}
+        </div>
+        <div class="catalog-fields" id="catalog-fields" hidden>
             <label>国家或地区<select name="country"><option value="">全部国家或地区</option>
               ${[...workCountries].map(([code, label]) => `<option value="${code}">${label}</option>`).join("")}
             </select></label>
@@ -314,16 +304,22 @@ function worksPage(title = worksLabel, shelfType = "") {
             <label>题材<select name="tag"><option value="">全部题材</option>
               ${workTopics.map((tag) => `<option>${tag}</option>`).join("")}
             </select></label>
+            <label>年份<select name="year">${yearOptions(workYears)}</select></label>
+            <a class="text-link catalog-genre-guide" href="#/genres">流派指南</a>
+        </div>
+      </form>`)}
+      <div class="catalog-layout">
+        <div class="catalog-main">
+          <div class="catalog-result-bar">
+            <p id="result-count" class="result-count" role="status" tabindex="-1"></p>
+            <button class="button catalog-recent" type="button" aria-pressed="false">最新收录</button>
           </div>
-        </details>
-      </form>
-      <div class="catalog-result-bar">
-        <p id="result-count" class="result-count" role="status" tabindex="-1"></p>
-        <button class="button catalog-recent" type="button" aria-pressed="false">最新收录</button>
+          <div class="catalog-active" aria-label="已选条件" hidden></div>
+          <div id="work-results"></div>
+          <nav class="catalog-pagination" aria-label="作品分页" hidden></nav>
+        </div>
+        <aside class="catalog-rank-preview" aria-label="大众排行预览" data-rank-preview></aside>
       </div>
-      <div class="catalog-active" aria-label="已选条件" hidden></div>
-      <div id="work-results"></div>
-      <nav class="catalog-pagination" aria-label="作品分页" hidden></nav>
     </section>`;
 }
 
@@ -374,34 +370,42 @@ function connectFilters(path, params, shelfType) {
   const active = page.querySelector(".catalog-active");
   const recentButton = page.querySelector(".catalog-recent");
   const pagination = page.querySelector(".catalog-pagination");
+  const advanced = connectFilterToggle(form, ["country", "genre", "tag", "year"]);
   const type = params.get("type");
   const country = params.get("country");
   const genre = params.get("genre");
   const tag = params.get("tag");
+  const year = params.get("year");
   const filters = {
     query: (params.get("q") || "").slice(0, 120),
     type: shelfType || (Object.hasOwn(catalogMedia, type) ? type : ""),
     country: workCountries.has(country) ? country : "",
     genre: genreIndex.has(genre) ? genre : "",
     tag: workTopics.includes(tag) ? tag : "",
+    year: workYears.includes(year) ? year : "",
   };
-  const fields = Object.keys(catalogFields).filter((field) => form.elements.namedItem(field));
+  const fields = Object.keys(catalogFields);
+  let catalogPath = path;
   let recent = params.get("sort") === "recent";
   const requestedPage = params.get("page");
   let currentPage = /^\d+$/.test(requestedPage) ? Math.max(1, Number(requestedPage)) : 1;
   for (const field of fields) {
     form.elements.namedItem(field).value = filters[field];
   }
+  if (filters.year || filters.country || filters.genre || filters.tag) advanced.open(true);
 
   function update(historyMode = "replace") {
     for (const field of fields) {
       filters[field] = form.elements.namedItem(field).value;
     }
+    advanced.update();
+    if (filters.type !== shelfType) catalogPath = "works";
     const query = filters.query.trim().toLowerCase();
     const matching = works.filter((work) =>
       (!filters.type || work.type === filters.type) &&
       (!filters.country || work.country === filters.country) &&
       (!filters.genre || work.genre === filters.genre) &&
+      (!filters.year || String(work.year) === filters.year) &&
       (!filters.tag || work.tags.includes(filters.tag)) && workMatchesQuery(work, query)
     );
     if (recent) matching.sort((a, b) => (b.addedAt || "").localeCompare(a.addedAt || ""));
@@ -409,11 +413,12 @@ function connectFilters(path, params, shelfType) {
     currentPage = Math.min(currentPage, totalPages);
     const first = (currentPage - 1) * catalogPageSize;
     const address = { ...filters, query: filters.query.trim() };
-    const pageHref = (number) => workCatalogHref(path, address, recent, number);
+    const pageHref = (number) => workCatalogHref(catalogPath, address, recent, number);
     const returnTo = pageHref(currentPage);
     const labels = {
       query: filters.query.trim(), type: filters.type ? catalogMedia[filters.type] : "",
       country: workCountries.get(filters.country), genre: genreIndex.get(filters.genre)?.name, tag: filters.tag,
+      year: filters.year ? filters.year + " 年" : "",
     };
     const selected = fields.filter((field) => labels[field]);
     active.hidden = !selected.length;
@@ -429,7 +434,6 @@ function connectFilters(path, params, shelfType) {
       : '<div class="empty-state"><p>没有符合条件的作品。</p><button class="button catalog-clear" type="button" data-clear-work-filter="all">清空筛选</button></div>';
     pagination.hidden = totalPages <= 1;
     pagination.innerHTML = totalPages > 1 ? catalogPagination(currentPage, totalPages, pageHref) : "";
-    updateArtworkDirectory(path, path, filters);
     siteQuery.value = filters.query;
     if (historyMode === "push") history.pushState(null, "", returnTo);
     else if (historyMode === "replace" || (requestedPage !== null && requestedPage !== String(currentPage))) {
@@ -463,6 +467,7 @@ function connectFilters(path, params, shelfType) {
     form.elements.query.focus();
   });
   update("initial");
+  void connectRankPreview(page.querySelector("[data-rank-preview]"));
 }
 
 function workPage(work, back) {
@@ -520,6 +525,11 @@ function workPage(work, back) {
 }
 
 function render(focusMain = false) {
+  const linkedAuth = readerAuthOptions(location.hash);
+  if (linkedAuth) {
+    const { mark, next } = linkedAuth;
+    history.replaceState(null, "", mark ? `#/works/${mark.work}` : `#/${next || "archive"}`);
+  }
   const route = location.hash.startsWith("#/") ? location.hash.slice(2) : "";
   const [path, query = ""] = route.split("?", 2);
   const params = new URLSearchParams(query);
@@ -530,7 +540,6 @@ function render(focusMain = false) {
   const genre = genreIndex.get(id);
   const work = workIndex.get(id);
   const caseEntry = section === "cases" ? caseIndex.get(id) : undefined;
-  let directoryPath = path;
   let page = { title: "找不到页面", html: '<section class="chapter"><h1>找不到页面</h1><p><a class="text-link" href="#/">返回首页</a></p></section>' };
   if (home) {
     page = { title: "", html: archiveHome() };
@@ -543,22 +552,20 @@ function render(focusMain = false) {
     }
   } else if (section === "shelf" && Object.hasOwn(shelves, id) && !extra) {
     const shelf = shelves[id];
-    page = { title: shelf.title, html: worksPage(shelf.title, shelf.type) };
+    page = { title: shelf.title, html: worksPage() };
   } else if (section === "works" && !extra) {
     if (!id) {
       page = { title: worksLabel, html: worksPage() };
     }
     if (work) {
       page = { title: work.title, html: workPage(work, workCatalogReturn(params.get("from"))) };
-      const shelfId = Object.keys(shelves).find((key) => shelves[key].type === work.type);
-      directoryPath = shelfId ? "shelf/" + shelfId : "works";
     }
   } else if (path === "whispers") {
-    page = { title: "密语区", html: whispersPage() };
+    page = { title: "密语室", html: whispersPage() };
   } else if (path === "rankings") {
-    page = { title: "榜单区", html: rankingsPage() };
+    page = { title: "榜单室", html: rankingsPage() };
   } else if (path === "guestbook") {
-    page = { title: "留言区", html: guestbookPage() };
+    page = { title: "留言室", html: guestbookPage() };
   } else if (path === "cases") {
     page = { title: "真实案件", html: casesPage() };
   } else if (caseEntry && !extra) {
@@ -566,40 +573,35 @@ function render(focusMain = false) {
   } else if (section === "soups" && (!id || /^[a-z0-9-]+$/.test(id)) && (!extra || (extra === "edit" && id !== "new" && path === `soups/${id}/edit`))) {
     const editor = id === "new" || extra === "edit";
     page = { title: editor ? "创作海龟汤" : "海龟汤", html: soupPage(id, editor) };
-  } else if (path === "archive" || path === "archive/login" || path === "archive/register") {
+  } else if (path === "archive") {
     page = { title: "个人档案", html: readerPage() };
   }
 
   entryObserver?.disconnect();
-  disconnectCrosshair?.();
+  disconnectArchiveHome?.();
   archiveLayout.classList.toggle("archive-layout--home", home);
-  directory.parentElement.hidden = home;
   main.innerHTML = page.html;
   if (focusMain) setSearchOpen(false);
-  const intro = main.querySelector(".archive-intro");
-  disconnectCrosshair = intro ? connectArchiveCrosshair(intro) : undefined;
-  if (home) void connectHomeSoup(main.querySelector("[data-home-soup]"));
+  disconnectArchiveHome = home ? connectArchiveHome(main.querySelector(".archive-home")) : undefined;
   document.title = page.title ? `${page.title} | ${archiveName}` : archiveName;
   for (const link of navigationLinks) {
     const active = link.dataset.section === navSection;
     if (active) link.setAttribute("aria-current", link.hash.slice(2) === path ? "page" : "location");
     else link.removeAttribute("aria-current");
   }
-  updateArtworkDirectory(path, directoryPath);
   const activeCaseFilters = path === "cases" ? caseFilterState(params) : null;
-  updateCaseDirectory(activeCaseFilters);
   if (main.querySelector(".catalog-filters")) connectFilters(path, params, section === "shelf" ? shelves[id].type : "");
   const discussion = main.querySelector(".discussion");
   if (discussion) {
     void connectDiscussion(discussion, caseEntry || work, Boolean(caseEntry));
     if (!caseEntry) void connectWorkMarks(main.querySelector("[data-work-marks]"), work);
   }
-  if (activeCaseFilters) connectCaseCatalog(main.querySelector(".cases-page"), activeCaseFilters, updateCaseDirectory);
+  if (activeCaseFilters) connectCaseCatalog(main.querySelector(".cases-page"), activeCaseFilters);
   if (path === "whispers") void connectWhispers(main.querySelector(".whispers-page"));
-  if (path === "rankings") void connectRankingPage(main.querySelector(".rankings-page"));
+  if (path === "rankings") connectRankingPage(main.querySelector(".rankings-page"), params);
   if (path === "guestbook") void connectGuestbook(main.querySelector(".guestbook-page"));
   const reader = main.querySelector(".reader-page");
-  if (reader) void connectReaderPage(reader, id, params);
+  if (reader) void connectReaderPage(reader);
   const soup = main.querySelector(".soup-page");
   if (soup) void connectSoupPage(soup, id, extra);
   if (entryObserver && !reduceReadingMotion.matches) {
@@ -607,10 +609,8 @@ function render(focusMain = false) {
   }
   const timeline = caseEntry?.timeline.find((row) => row.id === params.get("line"));
   if (timeline && discussion) {
-    directoryButton.setAttribute("aria-expanded", "false");
     requestAnimationFrame(() => focusCaseTimeline(timeline.id));
   } else if (discussion && params.get("view") === "discussion") {
-    directoryButton.setAttribute("aria-expanded", "false");
     requestAnimationFrame(() => {
       const comments = discussion.querySelector(".comments");
       if (!comments.isConnected) return;
@@ -618,11 +618,11 @@ function render(focusMain = false) {
       comments.focus({ preventScroll: true });
     });
   } else if (focusMain) {
-    directoryButton.setAttribute("aria-expanded", "false");
     main.focus({ preventScroll: true });
     readingPane.scrollTop = 0;
     window.scrollTo(0, 0);
   }
+  if (linkedAuth) openReaderDialog(linkedAuth);
 }
 
 main.addEventListener("click", (event) => {
@@ -643,6 +643,9 @@ document.querySelector(".skip-link").addEventListener("click", (event) => {
   event.preventDefault();
   main.focus();
 });
-window.addEventListener("hashchange", () => render(true));
+window.addEventListener("hashchange", () => {
+  if (accountDialog.open) accountDialog.close();
+  render(true);
+});
 connectMastheadAccount();
 render();

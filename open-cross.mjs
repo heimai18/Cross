@@ -16,9 +16,14 @@ async function probe() {
     const response = await fetch(origin + "/api/soups", { signal: AbortSignal.timeout(900) });
     if (!response.ok) return "incompatible";
     const body = await response.json();
-    if (!Array.isArray(body.featured) || !Array.isArray(body.published)) return "incompatible";
+    if (!Array.isArray(body.featured) || !body.featured.some(({ id }) => id === "rainy-night-restaurant") ||
+      !Array.isArray(body.published)) return "incompatible";
     const guestbook = await fetch(origin + "/api/guestbook", { signal: AbortSignal.timeout(900) });
     if (!guestbook.ok || !Array.isArray((await guestbook.json()).comments)) return "incompatible";
+    const account = await fetch(origin + "/api/account", { signal: AbortSignal.timeout(900) });
+    if (!account.ok || !Array.isArray((await account.json()).ranking)) return "incompatible";
+    const background = await fetch(origin + "/assets/reelmark-lake.mp4", { method: "HEAD", signal: AbortSignal.timeout(900) });
+    if (!background.ok || background.headers.get("content-type") !== "video/mp4") return "incompatible";
     return "ready";
   } catch (error) {
     if (error.cause?.code === "ECONNREFUSED") return "absent";

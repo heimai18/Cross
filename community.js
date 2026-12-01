@@ -16,8 +16,10 @@ const commentDate = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", time
 
 function guestbookPage() {
   return `<section class="chapter guestbook-page">
-    <h1>留言区</h1>
-    <p class="page-intro">分享站点建议、作品收录提议，或和其他读者交流。</p>
+    <header class="page-panel">
+      <h1>留言室</h1>
+      <p class="page-intro">分享站点建议、作品收录提议，或和其他读者交流。</p>
+    </header>
     <div data-guestbook-compose></div>
     <section class="detail-section reading-width" aria-labelledby="guestbook-title">
       <h2 id="guestbook-title">公开留言</h2>
@@ -27,12 +29,18 @@ function guestbookPage() {
   </section>`;
 }
 
-async function connectGuestbook(page) {
+async function connectGuestbook(page, signedIn) {
   const compose = page.querySelector("[data-guestbook-compose]");
   const status = page.querySelector("[data-guestbook-status]");
   const list = page.querySelector("[data-guestbook-list]");
   const endpoint = "/api/guestbook";
   const loginHref = readerLink("login") + "?" + new URLSearchParams({ next: "guestbook" });
+  const existingForm = compose.querySelector("form");
+  if (signedIn && existingForm) {
+    existingForm.querySelector("a").hidden = true;
+    existingForm.querySelector("[role=status]").textContent = "已登录，可以继续发表留言。";
+    return;
+  }
 
   function paint(comments) {
     status.textContent = comments.length ? "" : "还没有公开留言。";
@@ -106,94 +114,278 @@ function compactWorkLink(work, { details = "", href = `#/works/${work.id}`, meta
 
 function rankingsPage() {
   return `<section class="chapter rankings-page">
-    <h1>榜单区</h1>
-    <p class="page-intro">按媒介和流派浏览站内推荐与读者评分。</p>
-    <div class="ranking-switch" role="group" aria-label="榜单类别">
-      <button type="button" data-ranking="editor" aria-pressed="true">个人推荐</button>
-      <button type="button" data-ranking="public" aria-pressed="false">大众排行</button>
-    </div>
-    <form class="filter-form ranking-filters" aria-label="筛选榜单">
-      <label>媒介<select name="type">${mediaOptions()}</select></label>
-      <label>流派<select name="genre">${genreOptions()}</select></label>
-    </form>
+    <header class="page-panel">
+      <h1>榜单室</h1>
+      <div class="ranking-switch" role="group" aria-label="榜单类别">
+        <button type="button" data-ranking="public" aria-pressed="true">大众排行</button>
+        <button type="button" data-ranking="ross" aria-pressed="false">Ross 排行</button>
+        <button type="button" data-ranking="personal" aria-pressed="false">个人排行</button>
+      </div>
+      <p class="page-intro" data-ross-intro hidden>Ross 是 Cross 悬疑档案馆的侦探。这里收录他推荐的小说、电影和剧集。</p>
+      <form class="filter-form ranking-filters" aria-label="筛选榜单">
+        ${filterToggle("ranking-fields")}
+        <div id="ranking-fields" hidden>
+          <label>年份<select name="year">${yearOptions(workYears)}</select></label>
+          <label>流派<select name="genre">${genreOptions()}</select></label>
+        </div>
+      </form>
+    </header>
     <p class="result-count" role="status"></p>
     <div data-ranking-results></div>
   </section>`;
 }
 
-function connectRankingPage(panel) {
+function rankingGroups(scores, { year = "", genre = "" } = {}) {
+  const entries = works.filter((work) => (!year || String(work.year) === year) &&
+    (!genre || work.genre === genre) && (!scores || scores.has(work.id)));
+  if (scores) entries.sort((a, b) => {
+    const first = scores.get(a.id);
+    const second = scores.get(b.id);
+    return second.average - first.average || second.count - first.count || a.title.localeCompare(b.title, "zh-CN");
+  });
+  return Object.entries(shelves).map(([id, { type }]) =>
+    ({ id, label: catalogMedia[type], entries: entries.filter((work) => work.type === type) }));
+}
+
+async function readPublicScores() {
+  const { scores } = await communityRequest("/api/community");
+  return new Map(scores.map((entry) => [entry.work, entry]));
+}
+
+async function connectRankPreview(sidebar) {
+  let scores = new Map();
+  let message = "暂无站内评分";
+  if (onlineCommunity) {
+    sidebar.textContent = "正在读取大众排行…";
+    try {
+      scores = await readPublicScores();
+    } catch {
+      message = "评分暂不可用";
+    }
+  } else message = "启动 Cross 服务后可查看评分";
+  if (!sidebar.isConnected) return;
+  sidebar.innerHTML = rankingGroups(scores).map(({ id, label, entries }) => `
+    <section class="rank-preview-group">
+      <h2>${label}大众排行</h2>
+      ${entries.length ? `<ol>${entries.slice(0, 3).map((work, index) => `<li>
+        <span aria-hidden="true">${index + 1}</span>
+        <a href="${workDetailHref(work.id)}" title="${escapeHtml(work.title)}">${work.title}</a>
+        <span class="rank-preview-score" title="Cross 站内均分">${scores.get(work.id).average.toFixed(1)}</span>
+      </li>`).join("")}</ol>` : `<p>${message}</p>`}
+      <a class="text-link" href="#/rankings?media=${id}" aria-label="查看${label}完整榜单">查看完整榜单</a>
+    </section>`).join("");
+}
+
+function connectRankingPage(panel, params) {
   const output = panel.querySelector("[data-ranking-results]");
   const status = panel.querySelector("[role=status]");
   const form = panel.querySelector("form");
+  const intro = panel.querySelector("[data-ross-intro]");
   const buttons = [...panel.querySelectorAll("[data-ranking]")];
-  let mode = "editor";
+  const advanced = connectFilterToggle(form, ["year", "genre"]);
+  const category = params.get("media");
+  let focusCategory = Object.hasOwn(shelves, category) ? category : "";
+  let mode = ["ross", "personal"].includes(params.get("mode")) ? params.get("mode") : "public";
   let scores;
-  let loading = false;
-  let errorMessage = "";
-  function paint() {
-    buttons.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.ranking === mode)));
-    const publicMode = mode === "public";
-    if (publicMode && !scores) {
-      status.textContent = errorMessage || "正在读取评分…";
+  let scoreLoading = false;
+  let scoreMessage = "";
+  let account;
+  let accountLoading = false;
+  let accountMessage = "";
+  let saving = false;
+  for (const field of [form.elements.year, form.elements.genre]) {
+    if ([...field.options].some((option) => option.value === params.get(field.name))) field.value = params.get(field.name);
+  }
+  if (form.elements.year.value || form.elements.genre.value) advanced.open(true);
+
+  function paintPersonal() {
+    status.textContent = accountMessage || (account ? "" : "正在读取个人排行…");
+    if (!account) {
       output.replaceChildren();
       return;
     }
-    const { type, genre } = form.elements;
-    let entries = works.filter((work) => (!type.value || work.type === type.value) && (!genre.value || work.genre === genre.value));
-    if (publicMode) entries = entries.filter((work) => scores.has(work.id)).sort((a, b) => {
-      const first = scores.get(a.id);
-      const second = scores.get(b.id);
-      return second.average - first.average || second.count - first.count || a.title.localeCompare(b.title, "zh-CN");
-    });
-    status.textContent = `共 ${entries.length} 部作品`;
-    output.innerHTML = entries.length ? `<ol class="ranked-works">${entries.map((work) => {
-      const detail = publicMode
-        ? `<span class="compact-stat"><strong>${scores.get(work.id).average.toFixed(1)} / 5 星</strong> · ${scores.get(work.id).count} 人评分</span>`
-        : "";
-      return `<li>${compactWorkLink(work, { details: `<span class="compact-stat">${genreIndex.get(work.genre).name}</span>${detail}` })}</li>`;
-    }).join("")}</ol>` : '<p class="empty-state">当前筛选下没有上榜作品。</p>';
+    if (!account.user) {
+      output.innerHTML = `<div class="empty-state"><p>登录后可建立并查看自己的排行。</p>
+        <a class="button button-primary" href="${readerLink("login")}">登录</a></div>`;
+      return;
+    }
+    status.textContent = accountMessage || `共 ${account.ranking.length} 部作品`;
+    output.innerHTML = account.ranking.length ? `<ol class="ranked-works personal-rank-list">${account.ranking.map((id, index) => {
+      const work = workIndex.get(id);
+      const control = (action, label, disabled = false) => `<button class="button" type="button" data-rank-action="${action}"
+        aria-label="${label}《${escapeHtml(work.title)}》"${disabled ? " disabled" : ""}>${label}</button>`;
+      return `<li data-rank-work="${id}">${compactWorkLink(work)}
+        <div class="reader-actions">
+          ${control("up", "上移", index === 0)}
+          ${control("down", "下移", index === account.ranking.length - 1)}
+          ${control("remove", "移除")}
+        </div></li>`;
+    }).join("")}</ol>` : '<p class="empty-state">个人排行还是空的。<a class="text-link" href="#/works">去档案室选作品</a></p>';
   }
-  async function refresh() {
+
+  function paint() {
+    buttons.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.ranking === mode)));
+    const publicMode = mode === "public";
+    intro.hidden = mode !== "ross";
+    form.hidden = mode === "personal";
+    if (mode === "personal") {
+      paintPersonal();
+      return;
+    }
+    advanced.update();
+    if (publicMode && !scores) {
+      status.textContent = scoreMessage || "正在读取评分…";
+      output.replaceChildren();
+      return;
+    }
+    const groups = rankingGroups(publicMode ? scores : null, { year: form.elements.year.value, genre: form.elements.genre.value });
+    status.textContent = `共 ${groups.reduce((total, group) => total + group.entries.length, 0)} 部作品`;
+    output.innerHTML = `<div class="ranking-columns">${groups.map(({ id, label, entries }) => `
+      <section class="ranking-group" aria-labelledby="rank-${id}">
+        <h2 id="rank-${id}" tabindex="-1">${label}${publicMode ? "大众排行" : " Ross 排行"}</h2>
+        ${entries.length ? `<ol class="ranked-works">${entries.map((work) => {
+          const score = publicMode ? scores.get(work.id) : null;
+          const detail = score ? `<span class="compact-stat"><strong>${score.average.toFixed(1)} / 5 星</strong> · ${score.count} 人评分</span>` : "";
+          return `<li>${compactWorkLink(work, { details: detail })}</li>`;
+        }).join("")}</ol>` : '<p class="empty-state">当前筛选下暂无上榜作品。</p>'}
+      </section>`).join("")}</div>`;
+    if (publicMode && focusCategory) {
+      const target = output.querySelector("#rank-" + focusCategory);
+      focusCategory = "";
+      requestAnimationFrame(() => {
+        if (!target.isConnected) return;
+        target.scrollIntoView({ block: "nearest" });
+        target.focus({ preventScroll: true });
+      });
+    }
+  }
+
+  function saveAddress() {
+    const address = new URLSearchParams();
+    if (mode !== "public") address.set("mode", mode);
+    for (const name of ["year", "genre"]) {
+      if (form.elements[name].value && mode !== "personal") address.set(name, form.elements[name].value);
+    }
+    history.replaceState(null, "", "#/rankings" + (address.size ? "?" + address : ""));
+  }
+
+  async function loadScores() {
     if (!onlineCommunity) {
-      errorMessage = "通过「打开网站.cmd」启动 Cross 后可查看大众排行。";
+      scoreMessage = "通过「打开网站.cmd」启动 Cross 后可查看大众排行。";
       paint();
       return;
     }
-    if (loading) return;
-    loading = true;
-    errorMessage = "";
-    paint();
+    if (scoreLoading || scores) return;
+    scoreLoading = true;
     try {
-      const data = await communityRequest("/api/community");
-      scores = new Map(data.scores.map((entry) => [entry.work, entry]));
+      scores = await readPublicScores();
     } catch {
-      errorMessage = "大众排行暂时无法加载。";
+      scoreMessage = "大众排行暂时无法加载。";
     } finally {
-      loading = false;
+      scoreLoading = false;
     }
-    if (panel.isConnected) paint();
+    if (panel.isConnected && mode === "public") paint();
   }
+
+  async function openPersonal(trigger) {
+    if (accountLoading) return;
+    if (!account) {
+      accountLoading = true;
+      accountMessage = "";
+      try {
+        const snapshot = await readReaderAccount();
+        account ??= snapshot;
+      } catch (error) {
+        accountMessage = onlineCommunity ? error.message : "启动 Cross 服务后可使用个人排行。";
+      } finally {
+        accountLoading = false;
+      }
+    }
+    if (!panel.isConnected || mode !== "personal") return;
+    paintPersonal();
+    if (account && !account.user) openReaderDialog({ trigger, personalRanking: true });
+  }
+
+  panel.addEventListener("reader-account-change", (event) => {
+    account = event.detail;
+    accountMessage = "";
+    if (mode === "personal") paintPersonal();
+  });
+  output.addEventListener("click", async (event) => {
+    const control = event.target.closest("[data-rank-action]");
+    if (!control || saving || mode !== "personal") return;
+    const work = control.closest("[data-rank-work]").dataset.rankWork;
+    const action = control.dataset.rankAction;
+    saving = control.disabled = true;
+    accountMessage = "";
+    try {
+      account = await communityRequest(accountEndpoint + "/ranking", { work, action });
+      accountMessage = action === "remove" ? "已移除作品。" : "名次已调整。";
+      if (!panel.isConnected || mode !== "personal") return;
+      paintPersonal();
+      const row = output.querySelector(`[data-rank-work="${work}"]`);
+      const sameAction = row?.querySelector(`[data-rank-action="${action}"]:enabled`);
+      (sameAction ?? row?.querySelector(".compact-work") ?? buttons.find((button) => button.dataset.ranking === mode)).focus();
+    } catch (error) {
+      if (!panel.isConnected || mode !== "personal") return;
+      if (error.status === 401) {
+        paintMastheadReader(null);
+        account = { user: null, ranking: [] };
+        paintPersonal();
+        openReaderDialog({ trigger: buttons.find((button) => button.dataset.ranking === mode), personalRanking: true });
+      } else {
+        status.textContent = error.message;
+        control.disabled = false;
+      }
+    } finally {
+      saving = false;
+    }
+  });
   buttons.forEach((button) => button.addEventListener("click", () => {
     mode = button.dataset.ranking;
+    focusCategory = "";
+    saveAddress();
     paint();
-    if (mode === "public" && !scores) void refresh();
+    if (mode === "public") void loadScores();
+    if (mode === "personal") void openPersonal(button);
   }));
   form.addEventListener("submit", (event) => event.preventDefault());
-  form.addEventListener("change", paint);
+  form.addEventListener("change", () => { saveAddress(); paint(); });
   paint();
+  if (mode === "public") void loadScores();
+  if (mode === "personal") void openPersonal(buttons.find((button) => button.dataset.ranking === mode));
 }
 
 function whispersPage() {
   return `<section class="chapter whispers-page">
-    <h1>密语区</h1>
-    <p class="page-intro">找一部作品聊伏笔，或循着公开资料讨论真实案件。</p>
-    <form class="filter-form discussion-filters" role="search" aria-label="搜索讨论">
-      <label class="search-field">查找讨论
-        <input type="search" name="query" placeholder="搜作品、作者或案名" maxlength="120">
-      </label>
-      <label>讨论范围<select name="type"><option value="">全部</option><option value="works">作品</option><option value="cases">真实案件</option></select></label>
-      <label>排序<select name="sort"><option value="recent">最近发言</option><option value="count">评论最多</option></select></label>
-    </form>
+    <header class="page-panel">
+      <h1>密语室</h1>
+      <div class="archive-room-links" role="group" aria-label="讨论范围">
+        <button type="button" data-discussion-type="works" aria-pressed="true">作品讨论</button>
+        <button type="button" data-discussion-type="cases" aria-pressed="false">案件讨论</button>
+      </div>
+      <form class="filter-form archive-room-filters" role="search" aria-label="搜索讨论">
+        <input type="search" name="query" aria-label="查找讨论" placeholder="搜作品名或创作者" maxlength="120">
+        <div class="catalog-toolbar">
+          <div data-discussion-media>${catalogMediaChoices()}</div>
+          ${filterToggle("discussion-fields")}
+          <select name="sort" aria-label="排序"><option value="recent">最近发言</option><option value="count">评论最多</option></select>
+        </div>
+        <div id="discussion-fields" hidden>
+          <fieldset class="catalog-fields discussion-fields" data-discussion-fields="works">
+            <legend class="visually-hidden">作品筛选</legend>
+            <label>年份<select name="workYear">${yearOptions(workYears)}</select></label>
+            <label>流派<select name="genre">${genreOptions()}</select></label>
+          </fieldset>
+          <fieldset class="catalog-fields discussion-fields" data-discussion-fields="cases" hidden disabled>
+            <legend class="visually-hidden">案件筛选</legend>
+            <label>案件状态<select name="status">${caseStatusOptions()}</select></label>
+            <label>国家<select name="country">${caseCountryOptions()}</select></label>
+            <label>年份<select name="caseYear">${yearOptions(caseYears)}</select></label>
+          </fieldset>
+        </div>
+      </form>
+    </header>
     <p class="result-count" role="status">正在读取讨论…</p>
     <div data-whisper-results></div>
   </section>`;
@@ -203,31 +395,54 @@ async function connectWhispers(page) {
   const form = page.querySelector("form");
   const output = page.querySelector("[data-whisper-results]");
   const status = page.querySelector("[role=status]");
+  const buttons = [...page.querySelectorAll("[data-discussion-type]")];
+  const media = form.querySelector("[data-discussion-media]");
+  const groups = form.querySelectorAll("[data-discussion-fields]");
+  const fields = form.elements;
+  const advanced = connectFilterToggle(form, ["workYear", "genre", "status", "country", "caseYear"]);
+  let type = "works";
   let discussions;
   let caseDiscussions;
   let errorMessage = "";
   function paint() {
-    const query = form.elements.query.value.trim().toLowerCase();
-    const type = form.elements.type.value;
-    const matches = [
-      ...(type === "cases" ? [] : works.filter((work) => workMatchesQuery(work, query)).map((work) => ({ entry: work, type: "works", stats: discussions?.get(work.id) }))),
-      ...(type === "works" ? [] : caseReports.filter((entry) => caseMatchesQuery(entry, query)).map((entry) => ({ entry, type: "cases", stats: caseDiscussions?.get(entry.id) }))),
-    ];
-    const most = form.elements.sort.value === "count";
+    const query = fields.query.value.trim().toLowerCase();
+    const viewingCases = type === "cases";
+    advanced.update();
+    const matches = viewingCases
+      ? caseReports.filter((entry) => (!fields.status.value || entry.status === fields.status.value) &&
+        (!fields.country.value || entry.country === fields.country.value) &&
+        (!fields.caseYear.value || caseYear(entry) === fields.caseYear.value) && caseMatchesQuery(entry, query))
+        .map((entry) => ({ entry, stats: caseDiscussions?.get(entry.id) }))
+      : works.filter((work) => (!fields.type.value || work.type === fields.type.value) &&
+        (!fields.genre.value || work.genre === fields.genre.value) &&
+        (!fields.workYear.value || String(work.year) === fields.workYear.value) && workMatchesQuery(work, query))
+        .map((entry) => ({ entry, stats: discussions?.get(entry.id) }));
+    const most = fields.sort.value === "count";
     matches.sort((a, b) => (most ? (b.stats?.count ?? 0) - (a.stats?.count ?? 0) : 0) ||
       (b.stats?.latest ?? "").localeCompare(a.stats?.latest ?? ""));
     status.textContent = errorMessage || `找到 ${matches.length} 个讨论`;
-    output.innerHTML = matches.length ? `<ul class="compact-grid">${matches.map(({ entry, type, stats }) => {
+    output.innerHTML = matches.length ? `<ul class="compact-grid">${matches.map(({ entry, stats }) => {
       const { count = 0, latest } = stats ?? {};
       const activity = discussions
         ? `<span class="compact-stat">${count} 条评论 · ${latest ? "最近发言 " + shortDate.format(new Date(latest)) : "还没人发言"}</span>` : "";
       const href = `#/${type}/${entry.id}?view=discussion`;
-      return type === "cases" ? caseCard(entry, activity, href) : `<li>${compactWorkLink(entry, { details: activity, href })}</li>`;
+      return viewingCases ? caseCard(entry, activity, href) : `<li>${compactWorkLink(entry, { details: activity, href })}</li>`;
     }).join("")}</ul>` : '<p class="empty-state">未找到讨论，试试作品名或案名。</p>';
   }
 
   form.addEventListener("submit", (event) => event.preventDefault());
   form.addEventListener("input", paint);
+  buttons.forEach((button) => button.addEventListener("click", () => {
+    type = button.dataset.discussionType;
+    const viewingCases = type === "cases";
+    buttons.forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
+    media.hidden = viewingCases;
+    fields.query.placeholder = viewingCases ? "搜案名、地点或关键词" : "搜作品名或创作者";
+    for (const group of groups) group.hidden = group.disabled = group.dataset.discussionFields !== type;
+    if (viewingCases) advanced.open(true);
+    paint();
+  }));
+  paint();
   if (!onlineCommunity) {
     errorMessage = "通过「打开网站.cmd」启动 Cross 后可查看评论活动。";
   } else {

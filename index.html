@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="从本格解谜到社会派悬疑，按阅读和观影口味找作品。">
-    <meta name="theme-color" content="#111116">
+    <meta name="theme-color" content="#121019">
     <title>Cross</title>
     <link rel="icon" type="image/png" href="assets/crossroad-poster.png">
     <link rel="stylesheet" href="styles.css">
@@ -67,11 +67,10 @@
         <nav aria-label="主导航">
           <a data-section="home" href="#/">首页</a>
           <a data-section="catalog" href="#/works">档案室</a>
-          <a data-section="whispers" href="#/whispers">密语区</a>
-          <a data-section="rankings" href="#/rankings">榜单区</a>
-          <a data-section="guestbook" href="#/guestbook">留言区</a>
+          <a data-section="whispers" href="#/whispers">密语室</a>
+          <a data-section="rankings" href="#/rankings">榜单室</a>
+          <a data-section="guestbook" href="#/guestbook">留言室</a>
           <a data-section="soups" href="#/soups">海龟汤</a>
-          <a data-section="archive" href="#/archive">个人档案</a>
         </nav>
         <div class="masthead-tools">
           <button class="search-toggle" type="button" aria-label="展开搜索" aria-controls="site-search" aria-expanded="false">
@@ -87,18 +86,12 @@
             <a class="masthead-login" href="#/archive/login">登录</a>
           </div>
           <div class="masthead-account" data-reader-links hidden>
-            <span data-masthead-reader></span>
-            <button type="button" data-masthead-logout>退出登录</button>
+            <a class="masthead-login" data-masthead-reader data-section="archive" href="#/archive"></a>
           </div>
-          <p class="masthead-feedback visually-hidden" data-masthead-feedback role="status"></p>
         </div>
       </div>
     </header>
     <div class="shell archive-layout">
-      <aside class="archive-sidebar" aria-label="站内目录">
-        <button class="directory-toggle" type="button" aria-controls="archive-directory" aria-expanded="false">档案目录</button>
-        <nav id="archive-directory" aria-label="档案目录"></nav>
-      </aside>
       <div class="archive-reading" role="region" aria-label="档案正文" tabindex="0">
         <main id="main-content" tabindex="-1">
           <noscript><p>请启用 JavaScript，以浏览流派和作品。</p></noscript>
@@ -107,9 +100,32 @@
           <div class="footer-inner">
             <a class="brand" href="#/">Cross</a>
             <p>推理小说、电影与剧集</p>
+            <nav class="home-footer-links" aria-label="页脚导航">
+              <a href="#/works">档案室</a>
+              <a href="#/soups">海龟汤</a>
+              <a href="#/guestbook">留言室</a>
+            </nav>
           </div>
         </footer>
       </div>
     </div>
+    <dialog class="account-dialog" aria-labelledby="account-dialog-title" aria-describedby="account-dialog-note">
+      <button class="account-close" type="button" aria-label="关闭账号弹窗">×</button>
+      <div class="account-dialog-body">
+        <h2 id="account-dialog-title"></h2>
+        <p id="account-dialog-note"></p>
+        <form class="reader-form account-form">
+          <label>用户名<input name="username" autocomplete="username" spellcheck="false" autocapitalize="none"
+            maxlength="24" minlength="3" pattern="[A-Za-z0-9_]{3,24}" required autofocus></label>
+          <p class="margin-note" data-register-hint hidden>使用 3 至 24 位字母、数字或下划线。</p>
+          <label>密码<input type="password" name="password" autocomplete="current-password"
+            maxlength="128" minlength="8" required></label>
+          <p class="margin-note" data-register-hint hidden>使用 8 至 128 个字符。</p>
+          <button class="button button-primary" type="submit"></button>
+          <p class="margin-note" role="status"></p>
+          <button class="account-switch" type="button"></button>
+        </form>
+      </div>
+    </dialog>
   </body>
 </html>

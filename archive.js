@@ -6,175 +6,214 @@ const shelves = {
   series: { type: "剧集", label: "悬疑剧集", title: "悬疑推理电视剧推荐" },
 };
 
-function archiveDirectory() {
-  const caseLink = (facet, value, label) =>
-    `<a href="${caseListHref({ [facet]: value })}" data-case-filter="${facet}" data-filter-value="${value}">${label}</a>`;
-  return `
-    <p class="sidebar-title">档案目录</p>
-    <section class="sidebar-category" aria-labelledby="directory-artworks">
-      <h2 id="directory-artworks"><a class="sidebar-category-link" href="#/works">${worksLabel}</a></h2>
-      <div class="sidebar-group" role="group" aria-labelledby="directory-media">
-        <p id="directory-media">按媒介</p>
-        ${Object.entries(shelves).map(([id, shelf]) => `<a href="#/shelf/${id}">${shelf.label}</a>`).join("")}
-      </div>
-      <details class="sidebar-group">
-        <summary>按流派</summary>
-        <a href="#/genres">流派指南</a>
-        ${genres.map((genre) => `<a href="#/genres/${genre.id}">${genre.name}</a>`).join("")}
-      </details>
-    </section>
-    <section class="sidebar-category" aria-labelledby="directory-cases">
-      <h2 id="directory-cases"><a class="sidebar-category-link" href="${caseListHref({})}">真实案件</a></h2>
-      <div class="sidebar-group" role="group" aria-labelledby="directory-status">
-        <p id="directory-status">按案件状态</p>
-        ${Object.entries(caseStatus).map(([id, label]) => caseLink("status", id, label)).join("")}
-      </div>
-      <details class="sidebar-group">
-        <summary>按国家</summary>
-        ${[...caseCountries].map(([code, label]) => caseLink("country", code, label)).join("")}
-      </details>
-    </section>`;
-}
-
-const crosshairMotion = matchMedia("(any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference)");
-
-function connectArchiveCrosshair(intro) {
-  const overlay = intro.querySelector(".archive-crosshair");
-  const styles = getComputedStyle(overlay);
-  const resting = {
-    x: parseFloat(styles.getPropertyValue("--crosshair-rest-x")),
-    y: parseFloat(styles.getPropertyValue("--crosshair-rest-y")),
-  };
-  const listeners = new AbortController();
-  let position = resting;
-  let target = resting;
-  let following = false;
-  let frame = 0;
-
-  function paint(next) {
-    position = next;
-    overlay.style.setProperty("--crosshair-x", `${next.x}%`);
-    overlay.style.setProperty("--crosshair-y", `${next.y}%`);
-  }
-
-  function glide(duration) {
-    cancelAnimationFrame(frame);
-    const from = position;
-    const startedAt = performance.now();
-    function step(now) {
-      const progress = Math.min(1, Math.max(0, (now - startedAt) / duration));
-      const eased = 1 - (1 - progress) ** 3;
-      paint({
-        x: from.x + (target.x - from.x) * eased,
-        y: from.y + (target.y - from.y) * eased,
-      });
-      frame = progress < 1 ? requestAnimationFrame(step) : 0;
-    }
-    frame = requestAnimationFrame(step);
-  }
-
-  function track(event) {
-    if (event.pointerType !== "mouse" || !crosshairMotion.matches) return;
-    const bounds = overlay.getBoundingClientRect();
-    target = {
-      x: Math.max(0, Math.min(100, 100 * (event.clientX - bounds.left) / bounds.width)),
-      y: Math.max(0, Math.min(100, 100 * (event.clientY - bounds.top) / bounds.height)),
-    };
-    if (!following) {
-      following = true;
-      glide(320);
-    } else if (!frame) {
-      paint(target);
-    }
-  }
-
-  function returnToRest(event) {
-    if (event.pointerType !== "mouse" || !following) return;
-    following = false;
-    target = resting;
-    glide(420);
-  }
-
-  const { signal } = listeners;
-  intro.addEventListener("pointerenter", track, { passive: true, signal });
-  intro.addEventListener("pointermove", track, { passive: true, signal });
-  intro.addEventListener("pointerleave", returnToRest, { signal });
-  intro.addEventListener("pointercancel", returnToRest, { signal });
-  crosshairMotion.addEventListener("change", () => {
-    cancelAnimationFrame(frame);
-    frame = 0;
-    following = false;
-    target = resting;
-    paint(resting);
-  }, { signal });
-
-  return () => {
-    listeners.abort();
-    cancelAnimationFrame(frame);
-  };
-}
-
 function archiveHome() {
   const featuredIds = [
     "orient-express", "the-invisible-guest", "the-message-film", "the-long-night",
   ];
   const featured = featuredIds.map((id) => workIndex.get(id));
-  const entry = caseIndex.get("gardner-museum");
+  const categories = [
+    ["悬疑小说", "从经典密室到当代心理推理，按作者与题材挑选。", "收录作品 · 持续更新", "#/shelf/books"],
+    ["推理电影", "从多重证词到心理悬念，按地区与题材挑选。", "按年代与地区整理", "#/shelf/films"],
+    ["悬疑剧集", "沿着一集集浮现的证据，追查旧案与人物动机。", "边看边推理", "#/shelf/series"],
+    ["真实案件", "从公开记录回看案情、时间线与仍待证实的问题。", "查阅公开记录与时间线", "#/cases"],
+  ];
 
   return `
     <div class="archive-home">
       <section class="archive-intro" aria-labelledby="archive-title">
-        <div class="archive-crosshair" aria-hidden="true"></div>
-        <div class="archive-intro-copy">
-          <h1 id="archive-title">线索在此交会，<span>谜底留到最后。</span></h1>
-          <p>浏览悬疑小说、电影与剧集，探索真实案件，解一道海龟汤。</p>
-          <a class="button button-primary home-browse" href="#/works">浏览悬疑作品</a>
+        <video class="home-scene" muted loop playsinline preload="none" aria-hidden="true"></video>
+        <div class="home-wrap archive-intro-copy">
+          <p class="home-eyebrow">Cross 悬疑档案馆</p>
+          <h1 id="archive-title">四路相交，坠入<em>漩涡中心</em>。</h1>
+          <p class="home-lead"><span>收录悬疑小说、推理影视、真实案件与海龟汤。</span>
+            <span>各路线索在此交汇，可至<a href="#/whispers">密语室</a>拆解谜题，在<a href="#/guestbook">留言室</a>交换猜想。</span></p>
+          <a class="button button-primary home-browse" href="#home-works">解锁悬疑档案</a>
         </div>
+        <button class="home-motion-toggle" type="button" aria-label="暂停背景视频" title="暂停背景视频" hidden></button>
       </section>
-      <section class="archive-section" aria-labelledby="archive-featured">
-        <div class="section-heading">
-          <div>
-            <h2 id="archive-featured">馆藏精选</h2>
-            <p class="home-featured-theme">同一桩案，几种说法</p>
-          </div>
-          <a class="text-link home-all" href="#/works">查看全部作品</a>
-        </div>
+      <section class="home-wrap home-section home-works" id="home-works" aria-label="首页作品" tabindex="-1">
         <ul class="featured-grid">
           ${featured.map((work) => catalogWorkCard(work)).join("")}
         </ul>
+        <a class="text-link home-all" href="#/works">查看全部作品</a>
       </section>
-      <nav class="home-categories" aria-label="馆藏分类">
-        <a href="#/genres">流派指南</a>
-        ${Object.entries(shelves).map(([id, shelf]) => `<a href="#/shelf/${id}">${shelf.label}</a>`).join("")}
-      </nav>
-      <div class="home-previews">
-        <section aria-labelledby="home-cases">
-          <h2 id="home-cases"><a href="#/cases">真实案件</a></h2>
-          <a class="feature-card" href="#/cases/${entry.id}">
-            <span class="work-meta">${caseStatus[entry.status]}</span>
-            <h3>${entry.title}</h3>
-            <p>${entry.summary}</p>
-          </a>
-        </section>
-        <section aria-labelledby="home-soups">
-          <h2 id="home-soups"><a href="#/soups">海龟汤</a></h2>
-          <a class="feature-card" href="#/soups" data-home-soup>
+      <section class="home-section home-categories" aria-labelledby="home-categories">
+        <div class="home-wrap">
+          <h2 id="home-categories">每一条线索，都通向真相。</h2>
+          <p class="home-section-intro">按你喜欢的方式进入悬疑世界。</p>
+          <ul class="home-category-grid">
+            ${categories.map(([title, description, label, href]) => `<li><a href="${href}">
+              <h3>${title}</h3><p>${description}</p><span>${label}</span>
+            </a></li>`).join("")}
+          </ul>
+        </div>
+      </section>
+      <section class="home-section home-wrap home-soup" aria-labelledby="home-soups">
+        <div>
+          <p class="home-eyebrow">每周一题</p>
+          <h2 id="home-soups">海龟汤：只能问“是”或“不是”</h2>
+          <p class="home-section-intro">题面只给一半。你可以一层层提问，把缺失的那一半拼出来。</p>
+          <p class="home-section-intro">每一题都附有完整答案，但请先试着自己推理。</p>
+        </div>
+        <article class="home-soup-card" data-home-soup>
             <h3>浏览精选题目</h3>
-          </a>
-        </section>
-      </div>
+            <a class="button" href="#/soups">进入海龟汤</a>
+        </article>
+      </section>
+      <section class="home-section home-wrap home-community" aria-labelledby="home-community">
+        <div class="section-heading">
+          <div>
+            <h2 id="home-community">读者怎么说</h2>
+            <p class="home-section-intro">来自推理爱好者的几句真心话。</p>
+          </div>
+          <a class="text-link" href="#/guestbook">前往留言室</a>
+        </div>
+        <div data-home-comments><p class="home-section-intro">欢迎分享你的想法。</p></div>
+      </section>
+      <section class="home-section home-join" aria-labelledby="home-join">
+        <div class="home-wrap">
+          <h2 id="home-join">每周一条新线索，直接送到邮箱</h2>
+          <p class="home-section-intro">新作品、新海龟汤，以及值得重读的旧案。</p>
+          <form class="home-subscribe">
+            <label for="newsletter-email" class="visually-hidden">邮箱地址</label>
+            <input type="email" id="newsletter-email" name="email" placeholder="输入你的邮箱" autocomplete="email"
+              maxlength="254" aria-describedby="newsletter-status" required>
+            <button class="button button-primary" type="submit">订阅线索</button>
+            <p id="newsletter-status" role="status"></p>
+          </form>
+        </div>
+      </section>
     </div>`;
+}
+
+function connectArchiveHome(home) {
+  const video = home.querySelector(".home-scene");
+  const toggle = home.querySelector(".home-motion-toggle");
+  const featured = home.querySelector("#home-works");
+  const controller = new AbortController();
+  const { signal } = controller;
+
+  function playScene() {
+    if (reduceReadingMotion.matches) {
+      video.pause();
+      video.classList.remove("home-scene--ready");
+      toggle.hidden = true;
+      return;
+    }
+    if (!video.hasAttribute("src")) video.src = "assets/reelmark-lake.mp4";
+    void video.play().catch(() => {});
+  }
+  function paintPlayback() {
+    const label = video.paused ? "播放背景视频" : "暂停背景视频";
+    toggle.setAttribute("aria-label", label);
+    toggle.title = label;
+    toggle.classList.toggle("is-paused", video.paused);
+  }
+  video.addEventListener("playing", () => {
+    if (reduceReadingMotion.matches) return;
+    video.classList.add("home-scene--ready");
+    toggle.hidden = false;
+    paintPlayback();
+  }, { signal });
+  video.addEventListener("pause", paintPlayback, { signal });
+  toggle.addEventListener("click", () => video.paused ? playScene() : video.pause(), { signal });
+  reduceReadingMotion.addEventListener("change", playScene, { signal });
+  playScene();
+
+  home.querySelector(".home-browse").addEventListener("click", (event) => {
+    event.preventDefault();
+    featured.focus({ preventScroll: true });
+    featured.scrollIntoView({ block: "start", behavior: reduceReadingMotion.matches ? "instant" : "smooth" });
+  }, { signal });
+  void connectHomeSoup(home.querySelector("[data-home-soup]"));
+  void connectHomeComments(home.querySelector("[data-home-comments]"));
+  connectHomeNewsletter(home.querySelector(".home-subscribe"), signal);
+
+  return () => {
+    controller.abort();
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+  };
 }
 
 async function connectHomeSoup(card) {
   if (!onlineCommunity) return;
   try {
-    const { featured: [puzzle] } = await communityRequest("/api/soups");
+    const { featured } = await communityRequest("/api/soups");
+    const puzzle = featured.find(({ number }) => number === 1);
     if (!puzzle || !card.isConnected) return;
-    card.href = `#/soups/${puzzle.id}`;
-    card.innerHTML = `<span class="work-meta">${soupLevels[puzzle.difficulty]} · 约 ${puzzle.minutes} 分钟</span>
-      <h3>${escapeHtml(puzzle.title)}</h3><p>${escapeHtml(puzzle.premise.split("。", 1)[0])}。</p>`;
+    card.innerHTML = `<span class="work-meta">第 ${String(puzzle.number).padStart(3, "0")} 题 · ${soupLevels[puzzle.difficulty]}</span>
+      <h3><a href="#/soups/${encodeURIComponent(puzzle.id)}">${escapeHtml(puzzle.title)}</a></h3>
+      <p>${escapeHtml(puzzle.premise)}</p>
+      <button class="button" type="button" aria-expanded="false" aria-controls="weekly-soup-answer">查看答案</button>
+      <p class="home-soup-answer" id="weekly-soup-answer" hidden></p>
+      <p class="margin-note" data-weekly-status role="status"></p>`;
+    const button = card.querySelector("button");
+    const answer = card.querySelector("#weekly-soup-answer");
+    const status = card.querySelector("[data-weekly-status]");
+    button.addEventListener("click", async () => {
+      const show = answer.hidden;
+      if (show && !answer.textContent) {
+        button.disabled = true;
+        status.textContent = "正在读取汤底…";
+        try {
+          const result = await communityRequest(`/api/soups/${encodeURIComponent(puzzle.id)}/solution`, {});
+          answer.textContent = result.solution;
+        } catch (error) {
+          status.textContent = error.message;
+          return;
+        } finally {
+          button.disabled = false;
+        }
+      }
+      status.textContent = "";
+      answer.hidden = !show;
+      button.setAttribute("aria-expanded", String(show));
+      button.textContent = show ? "收起答案" : "查看答案";
+    });
   } catch {
-    // Keep the link to the collection available if the preview cannot load.
+    // Keep the collection link available when the preview cannot load.
+  }
+}
+
+function connectHomeNewsletter(form, signal) {
+  const email = form.elements.email;
+  const button = form.querySelector("button");
+  const status = form.querySelector('[role="status"]');
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!onlineCommunity) {
+      status.textContent = "请通过「打开网站.cmd」启动 Cross 后登记订阅。";
+      return;
+    }
+    if (button.disabled) return;
+    button.disabled = email.readOnly = true;
+    status.textContent = "正在登记…";
+    try {
+      const { message } = await communityRequest("/api/newsletter", { email: email.value });
+      status.textContent = message;
+      email.value = "";
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      button.disabled = email.readOnly = false;
+    }
+  }, { signal });
+}
+
+async function connectHomeComments(output) {
+  if (!onlineCommunity) return;
+  try {
+    const { comments } = await communityRequest("/api/guestbook");
+    if (!output.isConnected) return;
+    output.innerHTML = comments.length ? `<div class="home-quotes">
+      ${comments.slice(0, 3).map(({ body, name, created }) => `<figure>
+        <blockquote>${escapeHtml(body)}</blockquote>
+        <figcaption>${escapeHtml(name)} · <time datetime="${escapeHtml(created)}">${shortDate.format(new Date(created))}</time></figcaption>
+      </figure>`).join("")}
+    </div>` : '<p class="home-section-intro">还没有公开留言，欢迎分享你的想法。</p>';
+  } catch {
+    // The guestbook link is available separately from the preview.
   }
 }
