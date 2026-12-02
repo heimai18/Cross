@@ -1,0 +1,13 @@
+{
+  "name": "cross-archive",
+  "private": true,
+  "engines": {
+    "node": "26.x"
+  },
+  "scripts": {
+    "build": "node build-vercel.mjs"
+  },
+  "dependencies": {
+    "@libsql/client": "0.18.0"
+  }
+}

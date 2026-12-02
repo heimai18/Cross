@@ -24,6 +24,10 @@
 
 服务默认只监听本机。部署时可用 `ARCHIVE_HOST` 和 `ARCHIVE_PORT` 配置监听地址和端口，并把 `ARCHIVE_DATA_DIR` 指向可持久保存的目录。通过 HTTPS 反向代理提供服务时，将 `ARCHIVE_SECURE_COOKIES` 设为 `1`，并让代理传递原始站点的 Host。
 
+### Vercel 部署
+
+在 Vercel 连接 GitHub 仓库，使用 Node.js 26 和项目内的 `vercel.json`。构建输出包含公开页面与素材，`/api/` 由 Node.js Function 处理。连接 Turso 数据库后，Vercel 会注入 `TURSO_DATABASE_URL` 和 `TURSO_AUTH_TOKEN`。分别给 Preview 和 Production 连接数据库，让预览测试使用独立的数据。
+
 ## 真实案件与海龟汤
 
 - 「档案室」的「悬疑作品」与「真实案件」分别打开作品和案件列表。真实案件资料位于 `case-catalog.js`，使用两位国家代码 `country` 生成国家筛选选项。国家、案件状态与年份可组合筛选，筛选条件保存在地址中。每条时间线附公开来源，案件详情可直接引用时间线发表评论，密语室可按案件名找到同一个讨论串。
