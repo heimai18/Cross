@@ -23,11 +23,11 @@ function archiveHome() {
       <section class="archive-intro" aria-labelledby="archive-title">
         <video class="home-scene" muted loop playsinline preload="none" aria-hidden="true"></video>
         <div class="home-wrap archive-intro-copy">
-          <p class="home-eyebrow">Cross 悬疑档案馆</p>
-          <h1 id="archive-title">四路相交，坠入<em>漩涡中心</em>。</h1>
+          <p class="home-brand"><span class="brand home-wordmark">Cross</span><span class="home-eyebrow">悬疑档案馆</span></p>
+          <h1 id="archive-title" tabindex="-1">四路相交，坠入<em>漩涡中心</em>。</h1>
           <p class="home-lead"><span>收录悬疑小说、推理影视、真实案件与海龟汤。</span>
             <span>各路线索在此交汇，可至<a href="#/whispers">密语室</a>拆解谜题，在<a href="#/guestbook">留言室</a>交换猜想。</span></p>
-          <a class="button button-primary home-browse" href="#home-works">解锁悬疑档案</a>
+          <a class="button button-primary home-browse" href="#/works">解锁悬疑档案</a>
         </div>
         <button class="home-motion-toggle" type="button" aria-label="暂停背景视频" title="暂停背景视频" hidden></button>
       </section>
@@ -89,7 +89,6 @@ function archiveHome() {
 function connectArchiveHome(home) {
   const video = home.querySelector(".home-scene");
   const toggle = home.querySelector(".home-motion-toggle");
-  const featured = home.querySelector("#home-works");
   const controller = new AbortController();
   const { signal } = controller;
 
@@ -120,10 +119,11 @@ function connectArchiveHome(home) {
   reduceReadingMotion.addEventListener("change", playScene, { signal });
   playScene();
 
-  home.querySelector(".home-browse").addEventListener("click", (event) => {
-    event.preventDefault();
-    featured.focus({ preventScroll: true });
-    featured.scrollIntoView({ block: "start", behavior: reduceReadingMotion.matches ? "instant" : "smooth" });
+  readingPane.querySelector(".home-back-top").addEventListener("click", () => {
+    home.querySelector("#archive-title").focus({ preventScroll: true });
+    const behavior = reduceReadingMotion.matches ? "instant" : "smooth";
+    readingPane.scrollTo({ top: 0, behavior });
+    window.scrollTo({ top: 0, behavior });
   }, { signal });
   void connectHomeSoup(home.querySelector("[data-home-soup]"));
   void connectHomeComments(home.querySelector("[data-home-comments]"));

@@ -13,6 +13,9 @@ const workYears = distinctYears(works.map((work) => work.year));
 const caseYears = distinctYears(caseReports.map(caseYear));
 const catalogPageSize = 12;
 const masthead = document.querySelector(".masthead");
+const mastheadInner = masthead.querySelector(".masthead-inner");
+const mastheadNav = masthead.querySelector("nav");
+const mastheadTools = masthead.querySelector(".masthead-tools");
 const homeBrand = masthead.querySelector(".brand-lockup");
 const searchForm = document.querySelector("#site-search");
 const siteQuery = searchForm.elements.query;
@@ -21,19 +24,37 @@ let disconnectArchiveHome;
 
 function measureMasthead() {
   document.documentElement.style.setProperty("--masthead-height", `${masthead.offsetHeight}px`);
+  if (!searchForm.hidden) measureSearchSpace();
 }
 measureMasthead();
-if (typeof ResizeObserver === "function") new ResizeObserver(measureMasthead).observe(masthead);
-else window.addEventListener("resize", measureMasthead);
+if (typeof ResizeObserver === "function") {
+  const mastheadObserver = new ResizeObserver(measureMasthead);
+  mastheadObserver.observe(masthead);
+  mastheadObserver.observe(mastheadTools);
+} else window.addEventListener("resize", measureMasthead);
+
+function measureSearchSpace() {
+  const trigger = searchToggle.getBoundingClientRect();
+  const nav = mastheadNav.getBoundingClientRect();
+  const sharesNavRow = trigger.bottom > nav.top && trigger.top < nav.bottom;
+  const precedingEdge = sharesNavRow ? nav.right : homeBrand.getBoundingClientRect().right;
+  const clearSpace = trigger.left - precedingEdge - 8;
+  const edgeSpace = trigger.left - mastheadInner.getBoundingClientRect().left;
+  const minimumWidth = sharesNavRow ? 0 : 96;
+  const available = Math.min(Math.max(minimumWidth, clearSpace), edgeSpace);
+  searchForm.style.setProperty("--search-space", `${available}px`);
+}
 
 function setSearchOpen(open) {
+  if (open) measureSearchSpace();
+  searchForm.hidden = !open;
   searchToggle.setAttribute("aria-expanded", String(open));
   searchToggle.setAttribute("aria-label", open ? "收起搜索" : "展开搜索");
 }
 searchToggle.addEventListener("click", () => {
   const open = searchToggle.getAttribute("aria-expanded") === "false";
   setSearchOpen(open);
-  if (open) siteQuery.focus();
+  if (open) siteQuery.focus({ preventScroll: true });
 });
 searchForm.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -45,13 +66,16 @@ searchForm.addEventListener("submit", (event) => {
 });
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape" || searchToggle.getAttribute("aria-expanded") !== "true") return;
+  event.preventDefault();
   setSearchOpen(false);
-  if (searchToggle.getClientRects().length) searchToggle.focus();
+  searchToggle.focus();
 });
-document.addEventListener("pointerdown", (event) => {
+function closeSearchOutside(event) {
   if (searchToggle.getAttribute("aria-expanded") === "true" &&
     !searchForm.contains(event.target) && !searchToggle.contains(event.target)) setSearchOpen(false);
-});
+}
+document.addEventListener("pointerdown", closeSearchOutside);
+document.addEventListener("focusin", closeSearchOutside);
 
 for (const link of [homeBrand, masthead.querySelector('[data-section="home"]')]) {
   link.addEventListener("click", (event) => {

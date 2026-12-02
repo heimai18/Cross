@@ -43,7 +43,9 @@
   z-index: -1;
   background: linear-gradient(#121019ae 0%, #121019ae 60%, #121019e8 100%);
 }
-.archive-intro .home-eyebrow { color: var(--accent-soft); font-size: .875rem; letter-spacing: .19em; }
+.home-brand { display: grid; justify-items: center; gap: .34rem; }
+.home-brand .home-wordmark { font-size: clamp(1.85rem, 5vw, 2.8rem); }
+.home-brand .home-eyebrow { color: var(--accent-soft); font-size: .875rem; letter-spacing: .19em; }
 .archive-intro h1 {
   max-width: 12em;
   margin: .95rem auto 1.25rem;
@@ -200,11 +202,20 @@
 .archive-layout--home .home-footer-links { display: flex; flex-wrap: wrap; gap: .5rem 1.35rem; }
 .home-footer-links a { color: var(--muted); font-size: .875rem; text-decoration: none; }
 .home-footer-links a:hover { color: var(--accent); }
-
-@media (hover: hover) and (pointer: fine) {
-  .featured-grid .catalog-card { transition: transform .22s ease, border-color .22s ease; }
-  .featured-grid .catalog-card:hover { transform: translateY(-3px); }
+.home-footer-actions { display: none; }
+.archive-layout--home .home-footer-actions { display: flex; justify-content: center; margin-top: 1.25rem; }
+.home-back-top.button {
+  min-height: 2.7rem;
+  padding-inline: 1rem;
+  gap: .56rem;
+  border-color: var(--line-strong);
+  border-radius: 999px;
+  background: linear-gradient(145deg, #302541, var(--bg-secondary));
+  color: var(--accent);
+  box-shadow: inset 0 1px #d8c7ff1a;
 }
+.home-back-top.button:is(:hover, :focus-visible) { border-color: var(--accent-soft); box-shadow: 0 0 1rem #a579ef38; }
+.home-back-arrow { width: .5rem; height: .5rem; border: solid currentColor; border-width: 1.5px 0 0 1.5px; rotate: 45deg; }
 @media (max-width: 52rem) {
   .featured-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .home-category-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -226,6 +237,4 @@
 @media (prefers-reduced-motion: reduce) {
   .home-scene, .home-motion-toggle { display: none; }
   .archive-intro:has(.home-scene--ready)::before { visibility: visible; }
-  .featured-grid .catalog-card { transition: none; }
-  .featured-grid .catalog-card:hover { transform: none; }
 }

@@ -24,9 +24,9 @@ function soupPage(id, editor) {
 function soupCard(puzzle, from) {
   const href = `#/soups/${encodeURIComponent(puzzle.id)}?${new URLSearchParams({ from })}`;
   const credit = puzzle.source ? `来源：${puzzle.source}` : `作者：${puzzle.author || "未署名"}`;
-  return `<li><article class="feature-card discovery-card">
+  return `<li><article class="feature-card discovery-card soup-card">
     <div class="discovery-card-heading">
-      <h3><a href="${href}">${escapeHtml(puzzle.title)}</a></h3>
+      <h3><a class="soup-card-title" href="${href}">${escapeHtml(puzzle.title)}</a></h3>
       <span class="discovery-badge" data-difficulty="${puzzle.difficulty}">${soupLevels[puzzle.difficulty]}</span>
       <a class="discovery-open" href="${href}" aria-label="查看题目《${escapeHtml(puzzle.title)}》"><span aria-hidden="true">↗</span></a>
     </div>

@@ -73,14 +73,15 @@
           <a data-section="soups" href="#/soups">海龟汤</a>
         </nav>
         <div class="masthead-tools">
-          <button class="search-toggle" type="button" aria-label="展开搜索" aria-controls="site-search" aria-expanded="false">
-            <span class="search-mark" aria-hidden="true"></span>
-          </button>
-          <form id="site-search" class="site-search" role="search" aria-label="站内作品搜索">
-            <label class="visually-hidden" for="site-query">全站搜索</label>
-            <input id="site-query" name="query" type="search" placeholder="搜索作品、作者或题材" maxlength="120">
-            <button type="submit" aria-label="搜索"><span class="search-mark" aria-hidden="true"></span></button>
-          </form>
+          <div class="search-control">
+            <button class="search-toggle" type="button" aria-label="展开搜索" aria-controls="site-search" aria-expanded="false">
+              <span class="search-mark" aria-hidden="true"></span>
+            </button>
+            <form id="site-search" class="site-search" role="search" aria-label="站内作品搜索" hidden>
+              <label class="visually-hidden" for="site-query">全站搜索</label>
+              <input id="site-query" name="query" type="search" enterkeyhint="search" placeholder="搜索作品、题材..." maxlength="120">
+            </form>
+          </div>
           <div class="masthead-account" data-guest-links>
             <a href="#/archive/register">注册</a>
             <a class="masthead-login" href="#/archive/login">登录</a>
@@ -105,6 +106,9 @@
               <a href="#/soups">海龟汤</a>
               <a href="#/guestbook">留言室</a>
             </nav>
+          </div>
+          <div class="home-footer-actions">
+            <button class="button home-back-top" type="button"><span class="home-back-arrow" aria-hidden="true"></span>回到顶部</button>
           </div>
         </footer>
       </div>
